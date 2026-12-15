@@ -105,6 +105,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
  </div>
  <p class="note" id="store">저장소 연결 중…</p>
  <p class="note"><button id="meBtn" type="button">👤 이름 정하기</button></p>
+ <p class="note"><button id="scBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0"></button></p>
  <div id="nmBox" hidden></div>
 
 <style>
@@ -442,7 +443,7 @@ const devType=()=>lsg('exp-dev');           // 'p' 개인 폰, 's' 같이 쓰는
 const isShared=()=>devType()==='s';
 const expired=()=>isShared()&&(!me||Date.now()-(+lsg('exp-last')||0)>SHARED_MIN*60000);
 const meLabel=()=>'👤 '+(me||(devType()?'이름 없음':'이름 정하기'))+(isShared()?' (공용)':'');
-const meSet=n=>{me=n;lss('exp-me',n);lss('exp-asked','1');lss('exp-last',String(Date.now()));$('meBtn').textContent=meLabel()};
+const meSet=n=>{applyScan();me=n;lss('exp-me',n);lss('exp-asked','1');lss('exp-last',String(Date.now()));$('meBtn').textContent=meLabel()};
 let nmShown=false,seeded=false;
 function seedNames(){
   if(seeded)return;seeded=true;let q='';try{q=new URLSearchParams(location.search).get('names')||''}catch(e){}
@@ -457,8 +458,8 @@ function askDev(){
   const g=mk('div','nmG');g.style.gridTemplateColumns='1fr';
   const b1=mk('button','nmC','📱 내 개인 폰');b1.type='button';b1.style.minHeight='72px';
   const b2=mk('button','nmC','🖥 여럿이 같이 쓰는 기기');b2.type='button';b2.style.minHeight='72px';
-  b1.onclick=()=>{lss('exp-dev','p');if(me){meSet(me);box.hidden=true}else askMe(true)};
-  b2.onclick=()=>{lss('exp-dev','s');askMe(true)};
+  b1.onclick=()=>{lss('exp-dev','p');applyScan();if(me){meSet(me);box.hidden=true}else askMe(true)};
+  b2.onclick=()=>{lss('exp-dev','s');applyScan();askMe(true)};
   g.append(b1,b2);
   PN.append(mk('h2','','이 기기는 어떤 기기예요?'),mk('p','','개인 폰은 이름을 한 번만 정해요. 같이 쓰는 기기(태블릿·공용 PC)는 '+SHARED_MIN+'분 안 쓰면 이름을 잊고 다음 사람에게 다시 물어요.'),g);
   box.appendChild(PN);box.hidden=false;
@@ -498,7 +499,19 @@ function askMe(force){
   if(expired()&&!$('nmBox').contains(e.target)){e.stopPropagation();e.preventDefault();if(ev==='pointerdown'){me='';askMe(true)}}
   else if(ev==='pointerdown')lss('exp-last',String(Date.now()));
 },true));
-$('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();
+/* 스캐너 모드: 바코드 리더기(키보드 방식)를 쓰는 기기. 항상 바코드 칸에 커서를 두고, 어디서 읽어도 그 칸으로 들어가게 한다 */
+const scanOn=()=>{const v=lsg('exp-scan');return v?v==='1':isShared()};
+const busyUI=()=>!!document.querySelector('.sheet.on')||!$('nmBox').hidden;
+const isTyping=()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id!=='scanIn'};
+function focusScan(){if(scanOn()&&!busyUI()&&!isTyping()&&document.activeElement!==$('scanIn'))try{$('scanIn').focus({preventScroll:true})}catch(e){}}
+function applyScan(){const on=scanOn();$('scanIn').inputMode=on?'none':'text';
+  $('scBtn').textContent=on?'🔫 스캐너 모드 켜짐 (누르면 끔)':'🔫 스캐너 모드 꺼짐 (바코드 리더기를 쓰면 켜기)';
+  if(on)focusScan()}
+$('scBtn').onclick=()=>{lss('exp-scan',scanOn()?'0':'1');applyScan()};
+setInterval(focusScan,1500);
+document.addEventListener('keydown',e=>{if(!scanOn()||busyUI()||isTyping()||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.length===1||e.key==='Enter')try{$('scanIn').focus({preventScroll:true})}catch(x){}},true);
+$('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();applyScan();
 async function fetchLogs(){
   try{const d=await api('GET','logs',undefined,'&orderBy=%22%24key%22&limitToLast=200');for(const k in d||{})G[k]=d[k];if(tab==='log')render()}catch(e){}
 }
