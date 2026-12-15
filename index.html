@@ -22,6 +22,17 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .wrap{max-width:900px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+#nmBox{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+#nmBox[hidden]{display:none}
+.nmP{background:var(--bg);color:var(--fg,inherit);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:88vh;overflow:auto}
+.nmP h2{margin:0 0 4px;font-size:20px}.nmP p{margin:0 0 12px;opacity:.75;font-size:14px}
+.nmG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.nmC{width:100%;min-height:56px;font-size:18px;font-weight:700;border-radius:12px;padding:0 10px}
+.nmX{position:absolute;top:2px;right:2px;min-height:30px;width:30px;border:0;background:transparent;font-size:16px;opacity:.55;padding:0}
+.nmN{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}
+#meBtn{background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0}
+</style>
 </head>
 <body>
 
@@ -93,6 +104,8 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
   <button id="copyBtn">임박 목록 복사</button>
  </div>
  <p class="note" id="store">저장소 연결 중…</p>
+ <p class="note"><button id="meBtn" type="button">👤 이름 정하기</button></p>
+ <div id="nmBox" hidden></div>
 
 <style>
 .list{display:grid;gap:8px;padding-bottom:60px}
@@ -363,7 +376,8 @@ function getRoom(){let r='';try{r=new URLSearchParams(location.search).get('r')|
   r=r.replace(/[^A-Za-z0-9_-]/g,'');return r}
 const ROOM=getRoom(),BASE=DBH+'/expiry/'+ROOM;
 try{me=localStorage.getItem('exp-me')||''}catch(e){}
-const MAP={products:P,lots:L,logs:G,zones:Z};
+const STF={};
+const MAP={products:P,lots:L,logs:G,zones:Z,staff:STF};
 function setStore(t,bad){$('store').textContent=t;const w=$('warnStore');w.hidden=!bad;if(bad)w.textContent='⚠ '+t}
 /* ---- 기기 로그인(케어 노트와 같은 방식·같은 기기 정보 sbauth 공유) ---- */
 const AU={tok:null,exp:0,uid:null};let AUP=null;
@@ -404,15 +418,14 @@ function setAt(parts,val){
 }
 const parts=p=>String(p||'/').split('/').filter(Boolean);
 function syncAll(){
-  for(const col of ['products','lots','zones']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src)m[k]=src[k]}
+  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src)m[k]=src[k]}
   cancelAnimationFrame(rT);rT=requestAnimationFrame(render);
 }
 async function connect(){
   clearTimeout(esT);if(ES){ES.close();ES=null}
   let t;try{t=await auTok()}catch(e){setStore('로그인하지 못했어요. 인터넷 연결을 확인하세요.',true);esT=setTimeout(connect,5000);return}
-  loadMe();
   ES=new EventSource(`${BASE}/core.json?auth=${encodeURIComponent(t)}`);
-  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false)});
+  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);askMe(false)});
   ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);for(const k in (d.data||{}))setAt(base.concat(k),d.data[k]);syncAll()});
   ES.addEventListener('auth_revoked',()=>{AU.tok=null;connect()});
   ES.addEventListener('cancel',()=>setStore(BADROOM,true));
@@ -423,7 +436,35 @@ async function connect(){
     }
   };
 }
-function loadMe(){if(me)return;let n='';try{n=(prompt('이름(기록에 남아요)')||'').trim().slice(0,10)}catch(e){}if(n){me=n;try{localStorage.setItem('exp-me',n)}catch(e){}}}
+const meSet=n=>{me=n;try{localStorage.setItem('exp-me',n);localStorage.setItem('exp-asked','1')}catch(e){}$('meBtn').textContent='👤 '+(me||'이름 없음')};
+let nmShown=false;
+function askMe(force){
+  let asked='';try{asked=localStorage.getItem('exp-asked')||''}catch(e){}
+  if(!force&&(asked||nmShown))return;nmShown=true;
+  const box=$('nmBox');box.textContent='';
+  const PN=document.createElement('div');PN.className='nmP';
+  const h=document.createElement('h2');h.textContent='누구세요?';
+  const d=document.createElement('p');d.textContent='이름을 누르면 기록에 이름이 남아요. 이 폰에 저장돼서 다음엔 안 물어봐요.';
+  const g=document.createElement('div');g.className='nmG';
+  Object.entries(STF).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'ko')).forEach(([id,v])=>{
+    const b=document.createElement('button');b.className='nmC';b.type='button';b.textContent=v.name;
+    b.onclick=()=>{meSet(v.name);box.hidden=true};
+    const x=document.createElement('button');x.className='nmX';x.type='button';x.textContent='✕';x.title='이 이름 지우기';
+    x.onclick=e=>{e.stopPropagation();if(confirm(v.name+' 이름을 목록에서 지울까요?'))drop('staff',id),askMe(true)};
+    const w=document.createElement('div');w.style.position='relative';w.appendChild(b);w.appendChild(x);g.appendChild(w);
+  });
+  const n=document.createElement('div');n.className='nmN';
+  const i=document.createElement('input');i.placeholder='새 이름 입력 (예: 김수의)';i.maxLength=10;
+  const a=document.createElement('button');a.className='pri';a.type='button';a.textContent='추가';
+  const add=()=>{const nm=i.value.trim().slice(0,10);if(!nm)return;
+    if(!Object.values(STF).some(v=>v.name===nm))put('staff',rid('s'),{name:nm});meSet(nm);box.hidden=true};
+  a.onclick=add;i.onkeydown=e=>{if(e.key==='Enter')add()};
+  n.appendChild(i);n.appendChild(a);
+  const sk=document.createElement('button');sk.type='button';sk.textContent='이름 없이 쓰기';sk.style.width='100%';
+  sk.onclick=()=>{meSet('');box.hidden=true};
+  PN.append(h,d,g,n,sk);box.appendChild(PN);box.hidden=false;
+}
+$('meBtn').onclick=()=>askMe(true);$('meBtn').textContent='👤 '+(me||'이름 정하기');
 async function fetchLogs(){
   try{const d=await api('GET','logs',undefined,'&orderBy=%22%24key%22&limitToLast=200');for(const k in d||{})G[k]=d[k];if(tab==='log')render()}catch(e){}
 }
