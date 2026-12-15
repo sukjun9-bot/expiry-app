@@ -457,7 +457,7 @@ function askDev(){
   const g=mk('div','nmG');g.style.gridTemplateColumns='1fr';
   const b1=mk('button','nmC','📱 내 개인 폰');b1.type='button';b1.style.minHeight='72px';
   const b2=mk('button','nmC','🖥 여럿이 같이 쓰는 기기');b2.type='button';b2.style.minHeight='72px';
-  b1.onclick=()=>{lss('exp-dev','p');askMe(true)};
+  b1.onclick=()=>{lss('exp-dev','p');if(me){meSet(me);box.hidden=true}else askMe(true)};
   b2.onclick=()=>{lss('exp-dev','s');askMe(true)};
   g.append(b1,b2);
   PN.append(mk('h2','','이 기기는 어떤 기기예요?'),mk('p','','개인 폰은 이름을 한 번만 정해요. 같이 쓰는 기기(태블릿·공용 PC)는 '+SHARED_MIN+'분 안 쓰면 이름을 잊고 다음 사람에게 다시 물어요.'),g);
