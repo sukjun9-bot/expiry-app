@@ -104,8 +104,10 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
   <button id="copyBtn">임박 목록 복사</button>
  </div>
  <p class="note" id="store">저장소 연결 중…</p>
+ <p class="note" id="qMsg" hidden></p>
  <p class="note"><button id="meBtn" type="button">👤 이름 정하기</button></p>
  <p class="note"><button id="scBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0"></button></p>
+ <p class="note"><button id="tstBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">🔧 저장소 점검</button></p>
  <div id="nmBox" hidden></div>
 
 <style>
@@ -408,8 +410,39 @@ async function api(method,path,body,q){
 const pathOf=(col,id)=>col==='logs'?`logs/${id}`:`core/${col}/${id}`;
 let denyShown=false;
 const saveErr=e=>{if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true)}else say('저장 실패: 인터넷 연결을 확인하세요')};
-function put(col,id,o){MAP[col][id]=o;api('PUT',pathOf(col,id),JSON.parse(JSON.stringify(o))).catch(saveErr)}
-function drop(col,id){delete MAP[col][id];api('DELETE',pathOf(col,id)).catch(saveErr)}
+/* ---- 저장 대기열: 순서대로 보내고, 실패하면 이 폰에 보관했다가 다시 보낸다(새로고침해도 남음) ---- */
+const QK='exp-q-'+ROOM;let Q=[];try{Q=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){}
+let qBusy=false;
+function showQ(){let e=$('qMsg');if(!e)return;
+  if(!Q.length){e.hidden=true;return}
+  const old=Date.now()-Q[0].t>30000;e.hidden=false;e.textContent=(old?'⚠ ':'')+'저장 대기 '+Q.length+'건 · 인터넷이 연결되면 자동으로 저장돼요'+(old?'. 이 화면을 닫지 마세요':'');
+  e.style.color=old?'#ff8a80':''}
+const qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}showQ()};
+function enq(m,path,body){Q.push({m,path,body,t:Date.now()});qSave();pump()}
+async function pump(){
+  if(qBusy||!ROOM)return;qBusy=true;
+  while(Q.length){
+    const o=Q[0];
+    try{await api(o.m,o.path,o.body);Q.shift();qSave()}
+    catch(e){
+      if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true);break}
+      if(e&&e.status===400&&o.m==='PATCH'&&o.body&&o.body.qty&&o.body.qty['.sv']){ // 서버 증감을 못 쓰면 읽고 더해서 저장
+        try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);Q.shift();qSave();continue}catch(e2){}
+      }
+      if(e&&e.status===400){Q.shift();qSave();continue}
+      await new Promise(r=>setTimeout(r,3000));
+    }
+  }
+  qBusy=false;
+}
+addEventListener('online',pump);setInterval(()=>{if(Q.length)pump();showQ()},5000);
+const clean=o=>JSON.parse(JSON.stringify(o));
+function put(col,id,o){MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
+function drop(col,id){delete MAP[col][id];enq('DELETE',pathOf(col,id))}
+/* 개수 바꾸기는 '서버에서 더하기'로 보내서, 두 사람이 동시에 해도 서로 덮어쓰지 않는다 */
+function inc(col,id,d,patch){const o=MAP[col][id];if(!o||!d&&!patch)return;
+  o.qty=(o.qty||0)+d;if(patch)Object.assign(o,patch);
+  enq('PATCH',pathOf(col,id),{...(patch?clean(patch):{}),qty:{'.sv':{increment:d}}})}
 /* ---- 실시간 읽기: expiry/core 한 줄기(약품·재고·약장) ---- */
 let T={},ES=null,esT=0,rT=0;
 function setAt(parts,val){
@@ -511,11 +544,32 @@ $('scBtn').onclick=()=>{lss('exp-scan',scanOn()?'0':'1');applyScan()};
 setInterval(focusScan,1500);
 document.addEventListener('keydown',e=>{if(!scanOn()||busyUI()||isTyping()||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key.length===1||e.key==='Enter')try{$('scanIn').focus({preventScroll:true})}catch(x){}},true);
+
+/* 저장소 점검: 실제 Firebase에 써 보고 읽어 보고 지워 본다 */
+async function selfTest(){
+  const box=$('nmBox');box.textContent='';const PN=mk('div','nmP');PN.appendChild(mk('h2','','저장소 점검 중…'));box.appendChild(PN);box.hidden=false;
+  const out=[];const ok=(n,v,x)=>out.push((v?'✅ ':'❌ ')+n+(x?' · '+x:''));
+  const id='t'+Date.now().toString(36),path='selftest/'+id;
+  try{
+    await api('PUT',path,{a:1,n:0});let r=await api('GET',path);ok('쓰기와 읽기',r&&r.a===1);
+    await api('PATCH',path,{n:{'.sv':{increment:1}}});await api('PATCH',path,{n:{'.sv':{increment:1}}});
+    r=await api('GET',path);ok('동시에 더하기(서버 증감)',r&&r.n===2,'결과 '+(r&&r.n)+' (2가 맞아요)');
+    await api('DELETE',path);r=await api('GET',path);ok('지우기',r===null);
+  }catch(e){ok('저장소 통신',false,'오류 '+(e&&e.status||e&&e.message||e))}
+  ok('실시간 연결',!!ES&&ES.readyState===1,ES?('상태 '+ES.readyState):'연결 없음');
+  ok('저장 대기',Q.length===0,Q.length+'건');
+  ok('병원 코드',!!ROOM,ROOM?'설정됨':'없음');
+  const bad=out.some(x=>x.startsWith('❌'));
+  PN.textContent='';PN.appendChild(mk('h2','',bad?'점검 결과: 문제가 있어요':'점검 결과: 모두 정상이에요'));
+  out.forEach(x=>{const p=mk('p','',x);p.style.margin='6px 0';PN.appendChild(p)});
+  const c=mk('button','pri','닫기');c.type='button';c.onclick=()=>{box.hidden=true};PN.appendChild(c);
+}
+$('tstBtn').onclick=selfTest;
 $('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();applyScan();
 async function fetchLogs(){
   try{const d=await api('GET','logs',undefined,'&orderBy=%22%24key%22&limitToLast=200');for(const k in d||{})G[k]=d[k];if(tab==='log')render()}catch(e){}
 }
-function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
+function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
 
 /* ---------- 계산 ---------- */
 const lotsOf=pid=>Object.entries(L).filter(([,v])=>v.pid===pid&&v.qty>0).map(([id,v])=>({id,...v})).sort((a,b)=>a.exp<b.exp?-1:1);
@@ -582,7 +636,7 @@ async function lookup(g){
 function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
   const from=l.qty||0,to=Math.max(0,from+delta),d=to-from;
-  put('lots',lid,{...l,qty:to,serials:extra?.serials||l.serials||[]});
+  inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
   const gid=rid('g');
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||''});
   return gid;
@@ -590,7 +644,7 @@ function changeLot(lid,delta,type,grp,extra){
 function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
-  if(l)put('lots',g.lid,{...l,qty:Math.max(0,(l.qty||0)-g.d)});
+  if(l)inc('lots',g.lid,-g.d);
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
