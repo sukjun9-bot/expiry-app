@@ -425,7 +425,7 @@ async function connect(){
   clearTimeout(esT);if(ES){ES.close();ES=null}
   let t;try{t=await auTok()}catch(e){setStore('로그인하지 못했어요. 인터넷 연결을 확인하세요.',true);esT=setTimeout(connect,5000);return}
   ES=new EventSource(`${BASE}/core.json?auth=${encodeURIComponent(t)}`);
-  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);askMe(false)});
+  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false)});
   ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);for(const k in (d.data||{}))setAt(base.concat(k),d.data[k]);syncAll()});
   ES.addEventListener('auth_revoked',()=>{AU.tok=null;connect()});
   ES.addEventListener('cancel',()=>setStore(BADROOM,true));
@@ -437,7 +437,14 @@ async function connect(){
   };
 }
 const meSet=n=>{me=n;try{localStorage.setItem('exp-me',n);localStorage.setItem('exp-asked','1')}catch(e){}$('meBtn').textContent='👤 '+(me||'이름 없음')};
-let nmShown=false;
+let nmShown=false,seeded=false;
+function seedNames(){
+  if(seeded)return;seeded=true;let q='';try{q=new URLSearchParams(location.search).get('names')||''}catch(e){}
+  if(!q)return;
+  q.split(',').map(x=>x.trim().slice(0,10)).filter(Boolean).forEach(nm=>{if(!Object.values(STF).some(v=>v.name===nm))put('staff',rid('s'),{name:nm})});
+  try{const u=new URL(location.href);u.searchParams.delete('names');history.replaceState(null,'',u.pathname+u.search)}catch(e){}
+  say('직원 이름을 넣었어요');
+}
 function askMe(force){
   let asked='';try{asked=localStorage.getItem('exp-asked')||''}catch(e){}
   if(!force&&(asked||nmShown))return;nmShown=true;
