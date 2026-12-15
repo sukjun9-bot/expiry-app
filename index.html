@@ -952,12 +952,18 @@ $('aiPhoto').addEventListener('change',async e=>{
 /* ---------- 사진 스캔 ---------- */
 let zx=null;
 function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=no;document.head.appendChild(s)}))}
+const ZW='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist';
+let zw=null;
+function loadZW(){return zw||(zw=new Promise((ok,no)=>{const s=document.createElement('script');s.src=ZW+'/iife/reader/index.js';s.onload=()=>{try{window.ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?ZW+'/reader/'+p:pre+p},fireImmediately:true})}catch{}ok(window.ZXingWASM)};s.onerror=()=>{zw=null;no(new Error('zw'))};document.head.appendChild(s)}))}
 async function decodeImg(file){
   const img=await createImageBitmap(file);
   const sc=Math.min(1,1600/Math.max(img.width,img.height));
   const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
   if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['data_matrix','ean_13','ean_8','code_128','qr_code','upc_a']}).detect(cv);const dm=r.find(x=>x.format==='data_matrix')||r[0];if(dm)return dm.rawValue}catch{}}
+  try{const W=await loadZW();const id=cv.getContext('2d').getImageData(0,0,cv.width,cv.height);
+    const r=await W.readBarcodes(id,{formats:['DataMatrix','EAN13','EAN8','Code128','QRCode','UPCA'],tryHarder:true,tryRotate:true,tryInvert:true,tryDownscale:true,maxNumberOfSymbols:1,textMode:'HRI'});
+    if(r&&r[0]&&r[0].text)return r[0].text}catch{}
   const Z=await loadZX();
   const h=new Map();h.set(Z.DecodeHintType.TRY_HARDER,true);
   h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.DATA_MATRIX,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.QR_CODE]);
