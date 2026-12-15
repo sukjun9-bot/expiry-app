@@ -436,7 +436,13 @@ async function connect(){
     }
   };
 }
-const meSet=n=>{me=n;try{localStorage.setItem('exp-me',n);localStorage.setItem('exp-asked','1')}catch(e){}$('meBtn').textContent='👤 '+(me||'이름 없음')};
+const SHARED_MIN=10;
+const lsg=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},lss=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const devType=()=>lsg('exp-dev');           // 'p' 개인 폰, 's' 같이 쓰는 기기
+const isShared=()=>devType()==='s';
+const expired=()=>isShared()&&(!me||Date.now()-(+lsg('exp-last')||0)>SHARED_MIN*60000);
+const meLabel=()=>'👤 '+(me||(devType()?'이름 없음':'이름 정하기'))+(isShared()?' (공용)':'');
+const meSet=n=>{me=n;lss('exp-me',n);lss('exp-asked','1');lss('exp-last',String(Date.now()));$('meBtn').textContent=meLabel()};
 let nmShown=false,seeded=false;
 function seedNames(){
   if(seeded)return;seeded=true;let q='';try{q=new URLSearchParams(location.search).get('names')||''}catch(e){}
@@ -445,33 +451,54 @@ function seedNames(){
   try{const u=new URL(location.href);u.searchParams.delete('names');history.replaceState(null,'',u.pathname+u.search)}catch(e){}
   say('직원 이름을 넣었어요');
 }
+function mk(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function askDev(){
+  const box=$('nmBox');box.textContent='';const PN=mk('div','nmP');
+  const g=mk('div','nmG');g.style.gridTemplateColumns='1fr';
+  const b1=mk('button','nmC','📱 내 개인 폰');b1.type='button';b1.style.minHeight='72px';
+  const b2=mk('button','nmC','🖥 여럿이 같이 쓰는 기기');b2.type='button';b2.style.minHeight='72px';
+  b1.onclick=()=>{lss('exp-dev','p');askMe(true)};
+  b2.onclick=()=>{lss('exp-dev','s');askMe(true)};
+  g.append(b1,b2);
+  PN.append(mk('h2','','이 기기는 어떤 기기예요?'),mk('p','','개인 폰은 이름을 한 번만 정해요. 같이 쓰는 기기(태블릿·공용 PC)는 '+SHARED_MIN+'분 안 쓰면 이름을 잊고 다음 사람에게 다시 물어요.'),g);
+  box.appendChild(PN);box.hidden=false;
+}
 function askMe(force){
-  let asked='';try{asked=localStorage.getItem('exp-asked')||''}catch(e){}
-  if(!force&&(asked||nmShown))return;nmShown=true;
+  if(!force){if(nmShown)return;nmShown=true;
+    if(!devType()){askDev();return}
+    if(isShared()?!expired():(lsg('exp-asked')||me))return}
+  if(!devType()){askDev();return}
   const box=$('nmBox');box.textContent='';
-  const PN=document.createElement('div');PN.className='nmP';
-  const h=document.createElement('h2');h.textContent='누구세요?';
-  const d=document.createElement('p');d.textContent='이름을 누르면 기록에 이름이 남아요. 이 폰에 저장돼서 다음엔 안 물어봐요.';
-  const g=document.createElement('div');g.className='nmG';
+  const PN=mk('div','nmP');
+  const g=mk('div','nmG');
   Object.entries(STF).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'ko')).forEach(([id,v])=>{
-    const b=document.createElement('button');b.className='nmC';b.type='button';b.textContent=v.name;
+    const b=mk('button','nmC',v.name);b.type='button';
     b.onclick=()=>{meSet(v.name);box.hidden=true};
-    const x=document.createElement('button');x.className='nmX';x.type='button';x.textContent='✕';x.title='이 이름 지우기';
-    x.onclick=e=>{e.stopPropagation();if(confirm(v.name+' 이름을 목록에서 지울까요?'))drop('staff',id),askMe(true)};
-    const w=document.createElement('div');w.style.position='relative';w.appendChild(b);w.appendChild(x);g.appendChild(w);
+    const x=mk('button','nmX','✕');x.type='button';x.title='이 이름 지우기';
+    x.onclick=e=>{e.stopPropagation();if(confirm(v.name+' 이름을 목록에서 지울까요?')){drop('staff',id);delete STF[id];askMe(true)}};
+    const w=mk('div');w.style.position='relative';w.append(b,x);g.appendChild(w);
   });
-  const n=document.createElement('div');n.className='nmN';
+  const n=mk('div','nmN');
   const i=document.createElement('input');i.placeholder='새 이름 입력 (예: 김수의)';i.maxLength=10;
-  const a=document.createElement('button');a.className='pri';a.type='button';a.textContent='추가';
+  const a=mk('button','pri','추가');a.type='button';
   const add=()=>{const nm=i.value.trim().slice(0,10);if(!nm)return;
     if(!Object.values(STF).some(v=>v.name===nm))put('staff',rid('s'),{name:nm});meSet(nm);box.hidden=true};
   a.onclick=add;i.onkeydown=e=>{if(e.key==='Enter')add()};
-  n.appendChild(i);n.appendChild(a);
-  const sk=document.createElement('button');sk.type='button';sk.textContent='이름 없이 쓰기';sk.style.width='100%';
+  n.append(i,a);
+  const sk=mk('button','','이름 없이 쓰기');sk.type='button';sk.style.width='100%';
   sk.onclick=()=>{meSet('');box.hidden=true};
-  PN.append(h,d,g,n,sk);box.appendChild(PN);box.hidden=false;
+  const rs=mk('button','','기기 종류 다시 정하기 (지금: '+(isShared()?'같이 쓰는 기기':'개인 폰')+')');rs.type='button';rs.style.cssText='width:100%;margin-top:8px;font-size:13px;opacity:.7';
+  rs.onclick=()=>{lss('exp-dev','');askDev()};
+  PN.append(mk('h2','','누구세요?'),mk('p','',isShared()?'같이 쓰는 기기예요. '+SHARED_MIN+'분 안 쓰면 다시 물어봐요.':'이름을 누르면 기록에 이름이 남아요. 이 폰에 저장돼서 다음엔 안 물어봐요.'),g,n,sk,rs);
+  box.appendChild(PN);box.hidden=false;
 }
-$('meBtn').onclick=()=>askMe(true);$('meBtn').textContent='👤 '+(me||'이름 정하기');
+/* 같이 쓰는 기기: 오래 안 쓰면 이름을 잊고, 첫 터치를 막고 이름부터 묻는다 */
+['pointerdown','click'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(!isShared()||$('nmBox').hidden===false)return;
+  if(expired()&&!$('nmBox').contains(e.target)){e.stopPropagation();e.preventDefault();if(ev==='pointerdown'){me='';askMe(true)}}
+  else if(ev==='pointerdown')lss('exp-last',String(Date.now()));
+},true));
+$('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();
 async function fetchLogs(){
   try{const d=await api('GET','logs',undefined,'&orderBy=%22%24key%22&limitToLast=200');for(const k in d||{})G[k]=d[k];if(tab==='log')render()}catch(e){}
 }
