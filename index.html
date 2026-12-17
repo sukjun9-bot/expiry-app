@@ -414,25 +414,32 @@ const pathOf=(col,id)=>col==='logs'?`logs/${id}`:`core/${col}/${id}`;
 let denyShown=false;
 const saveErr=e=>{if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true)}else say('저장 실패: 인터넷 연결을 확인하세요')};
 /* ---- 저장 대기열: 순서대로 보내고, 실패하면 이 폰에 보관했다가 다시 보낸다(새로고침해도 남음) ---- */
-const QK='exp-q-'+ROOM;let Q=[];try{Q=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){}
+const QK='exp-q-'+ROOM,QLK='exp-ql-'+ROOM,TABID=Math.random().toString(36).slice(2);let Q=[];
+const qLoad=()=>{try{Q=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){Q=[]}};qLoad();
+/* 화면(탭)이 둘 이상 열려 있어도 한 곳만 보내도록 '보내는 권한'을 나눠 가진다 */
+const lockOk=()=>{try{const v=(localStorage.getItem(QLK)||'').split('|');if(v[0]&&v[0]!==TABID&&Date.now()-(+v[1]||0)<10000)return false;localStorage.setItem(QLK,TABID+'|'+Date.now());return true}catch(e){return true}};
+addEventListener('storage',e=>{if(e.key===QK){qLoad();showQ()}});
 let qBusy=false;
 function showQ(){let e=$('qMsg');if(!e)return;
   if(!Q.length){e.hidden=true;return}
   const old=Date.now()-Q[0].t>30000;e.hidden=false;e.textContent=(old?'⚠ ':'')+'저장 대기 '+Q.length+'건 · 인터넷이 연결되면 자동으로 저장돼요'+(old?'. 이 화면을 닫지 마세요':'');
   e.style.color=old?'#ff8a80':''}
 const qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}showQ()};
-function enq(m,path,body){Q.push({m,path,body,t:Date.now()});qSave();pump()}
+function enq(m,path,body){qLoad();Q.push({id:TABID+Date.now()+Math.random(),m,path,body,t:Date.now()});qSave();pump()}
 async function pump(){
   if(qBusy||!ROOM)return;qBusy=true;
-  while(Q.length){
+  const done=o=>{qLoad();const i=Q.findIndex(x=>x.id?x.id===o.id:(x.t===o.t&&x.path===o.path));if(i>=0)Q.splice(i,1);qSave()};
+  while(true){
+    qLoad();if(!Q.length){try{if((localStorage.getItem(QLK)||'').startsWith(TABID+'|'))localStorage.removeItem(QLK)}catch(e){}break}
+    if(!lockOk()){await new Promise(r=>setTimeout(r,1500));continue}
     const o=Q[0];
-    try{await api(o.m,o.path,o.body);Q.shift();qSave()}
+    try{await api(o.m,o.path,o.body);done(o)}
     catch(e){
       if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true);break}
       if(e&&e.status===400&&o.m==='PATCH'&&o.body&&o.body.qty&&o.body.qty['.sv']){ // 서버 증감을 못 쓰면 읽고 더해서 저장
-        try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);Q.shift();qSave();continue}catch(e2){}
+        try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);done(o);continue}catch(e2){}
       }
-      if(e&&e.status===400){Q.shift();qSave();continue}
+      if(e&&e.status===400){done(o);continue}
       await new Promise(r=>setTimeout(r,3000));
     }
   }
@@ -440,14 +447,14 @@ async function pump(){
 }
 addEventListener('online',pump);setInterval(()=>{if(Q.length)pump();showQ()},5000);
 const clean=o=>JSON.parse(JSON.stringify(o));
-function put(col,id,o){MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
+function put(col,id,o){LIdx=null;MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
 /* 약품 일부 칸만 바꿔 보내기(null = 지우기). 다른 사람이 바꾼 다른 칸을 덮어쓰지 않아요 */
 function patchP(pid,f){const p=MAP.products[pid];if(!p||!p.name)return;const b={};
   for(const k in f){if(f[k]===null||f[k]===undefined){delete p[k];b[k]=null}else{p[k]=f[k];b[k]=f[k]}}
   if(Object.keys(b).length)enq('PATCH',pathOf('products',pid),clean(b))}
-function drop(col,id){delete MAP[col][id];enq('DELETE',pathOf(col,id))}
+function drop(col,id){LIdx=null;delete MAP[col][id];enq('DELETE',pathOf(col,id))}
 /* 개수 바꾸기는 '서버에서 더하기'로 보내서, 두 사람이 동시에 해도 서로 덮어쓰지 않는다 */
-function inc(col,id,d,patch){const o=MAP[col][id];if(!o||!d&&!patch)return;
+function inc(col,id,d,patch){LIdx=null;const o=MAP[col][id];if(!o||!d&&!patch)return;
   o.qty=(o.qty||0)+d;if(patch)Object.assign(o,patch);
   enq('PATCH',pathOf(col,id),{...(patch?clean(patch):{}),qty:{'.sv':{increment:d}}})}
 /* ---- 실시간 읽기: expiry/core 한 줄기(약품·재고·약장) ---- */
@@ -460,7 +467,10 @@ function setAt(parts,val){
 const parts=p=>String(p||'/').split('/').filter(Boolean);
 function syncAll(){
   for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=src[k]}}
-  cancelAnimationFrame(rT);rT=requestAnimationFrame(render);
+  qLoad();for(const o of Q){const m=/^core\/(products|lots|zones|staff)\/([^\/]+)$/.exec(o.path);if(!m)continue;const c=MAP[m[1]],id=m[2];
+    if(o.m==='PUT')c[id]=clean(o.body);else if(o.m==='DELETE')delete c[id];
+    else if(o.m==='PATCH'&&c[id]){for(const k in o.body){const v=o.body[k];if(v&&v['.sv'])c[id][k]=(c[id][k]||0)+v['.sv'].increment;else if(v===null)delete c[id][k];else c[id][k]=v}}}
+  LIdx=null;cancelAnimationFrame(rT);rT=requestAnimationFrame(render);
 }
 async function connect(){
   clearTimeout(esT);if(ES){ES.close();ES=null}
@@ -579,7 +589,9 @@ async function fetchLogs(){
 function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
 
 /* ---------- 계산 ---------- */
-const lotsOf=pid=>Object.entries(L).filter(([,v])=>v.pid===pid&&v.qty>0).map(([id,v])=>({id,...v})).sort((a,b)=>a.exp<b.exp?-1:1);
+let LIdx=null;
+function lotIndex(){if(LIdx)return LIdx;LIdx={};for(const id in L){const v=L[id];if(v&&v.qty>0)(LIdx[v.pid]||(LIdx[v.pid]=[])).push({id,...v})}for(const k in LIdx)LIdx[k].sort((a,b)=>a.exp<b.exp?-1:1);return LIdx}
+const lotsOf=pid=>(lotIndex()[pid]||[]).map(x=>({...x}));
 const total=pid=>lotsOf(pid).reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0);
 function stat(pid){
   const p=P[pid],ls=lotsOf(pid),tot=ls.reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0),expd=ls.reduce((s,x)=>s+(days(x.exp)<0?x.qty:0),0),e=ls[0]?.exp,n=e?days(e):null;
@@ -922,7 +934,7 @@ $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)se
 $('band').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=filter===b.dataset.f?'':b.dataset.f;document.querySelectorAll('#band button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));if(tab!=='list')setTab('list');else render()});
 function setTab(t){tab=t;if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
-$('q').addEventListener('input',render);
+let qT=0;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,150)});
 $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
