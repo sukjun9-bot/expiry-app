@@ -117,7 +117,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .it h3{margin:0;font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .it small{display:block;color:var(--mut);font-size:13px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;vertical-align:1px}
-.t-ord{background:var(--red);color:#fff}.t-chk{background:#1971c2;color:#fff}.t-due{background:#e8590c;color:#fff}.ck{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 14px;border-left:6px solid var(--ok)}.ck.due{border-left-color:#e8590c}.ck h3{margin:0;font-size:16px;overflow-wrap:anywhere}.ck small{display:block;color:var(--mut);font-size:13px}.ck .st{display:flex;align-items:center;gap:6px}.ck .st b{min-width:2.2em;text-align:center;font-size:20px}.ck .st button{min-width:44px;min-height:44px}.ck .lv{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.ck .lv button{min-height:44px;font-size:14px}.ck .lv .on{background:#1971c2;color:#fff;border-color:#1971c2}.ck .okb{grid-column:1/-1;min-height:44px;font-weight:700}.t-cnt{border:1px solid var(--line);color:var(--mut);font-weight:500}
+.t-ord{background:var(--red);color:#fff}.t-ordd{background:#e7edf5;color:#1b4a85;border:1px solid #b9c9de}.orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;margin-bottom:8px}.orow .it{margin:0}.orow .sd{display:flex;flex-direction:column;gap:6px;justify-content:center}.orow .sd button{min-width:76px;min-height:38px;font-weight:700;padding:0 8px}.orow.done .it{opacity:.65}.t-chk{background:#1971c2;color:#fff}.t-due{background:#e8590c;color:#fff}.ck{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 14px;border-left:6px solid var(--ok)}.ck.due{border-left-color:#e8590c}.ck h3{margin:0;font-size:16px;overflow-wrap:anywhere}.ck small{display:block;color:var(--mut);font-size:13px}.ck .st{display:flex;align-items:center;gap:6px}.ck .st b{min-width:2.2em;text-align:center;font-size:20px}.ck .st button{min-width:44px;min-height:44px}.ck .lv{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.ck .lv button{min-height:44px;font-size:14px}.ck .lv .on{background:#1971c2;color:#fff;border-color:#1971c2}.ck .okb{grid-column:1/-1;min-height:44px;font-weight:700}.t-cnt{border:1px solid var(--line);color:var(--mut);font-weight:500}
 .r{text-align:end;white-space:nowrap}
 .r b{display:block;font-size:17px;font-weight:900}
 .r small{font-size:13px}
@@ -230,7 +230,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    <button type="button" data-v="0" aria-pressed="true">아니요<small>개수로 관리</small></button>
    <button type="button" data-v="1" aria-pressed="false">잔량 체크<small>남은 양(%)을 보고 주문 판단</small></button>
   </div>
-  <div id="pLvlD" hidden><label for="pLvlN">주문 기준: 잔량이 이 % 미만이면 알림</label><input id="pLvlN" type="number" inputmode="numeric" min="1" max="100" value="25"></div>
+  <div id="pLvlD" hidden><label for="pLvlN">주문 기준: 잔량이 이 % 이하이면 알림</label><input id="pLvlN" type="number" inputmode="numeric" min="1" max="100" value="25"><div id="pLvlC" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button type="button" data-p="33">1/3통</button><button type="button" data-p="50">1/2통</button><button type="button" data-p="67">2/3통</button><button type="button" data-p="25">25%</button></div></div>
   <label>관리 방식</label>
   <div class="radio" id="pMode">
    <button type="button" data-v="scan" aria-pressed="true">개봉 시 스캔<small>깔 때마다 찍어 상자 수 차감</small></button>
@@ -241,11 +241,14 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    <div><label for="pMin">주문 기준 (이 개수 이하면 알림)</label><input id="pMin" type="number" inputmode="numeric" min="0" value="1"></div>
    <div><label for="pWarn">임박 기준(일)</label><input id="pWarn" type="number" inputmode="numeric" min="1" value="90"></div>
   </div>
-  <p class="sub">미개봉 재고가 이 수 이하가 되면 '주문 필요'로 표시됩니다. 예: 1이면 마지막 한 상자가 남았을 때 알림. 0이면 주문 알림 없음.</p>
+  <label style="display:flex;gap:8px;align-items:center;margin:2px 0 6px;font-weight:500"><input id="pNoOrd" type="checkbox" style="width:auto;min-height:0"> 주문 알림 끄기</label>
+  <p class="sub">미개봉(안 뜯은) 새 상자가 이 수 이하가 되면 '주문 필요'로 표시됩니다. 예: 1이면 마지막 한 상자가 남았을 때, 0이면 새 상자가 0개일 때 알림. 만료된 상자는 세지 않아요. 알림이 필요 없는 약은 위 칸을 켜세요.</p>
   <div class="g2">
    <div><label for="pOpenD">개봉 후 사용기한(일)</label><input id="pOpenD" type="number" inputmode="numeric" min="0" placeholder="예: 28"></div>
-   <div><label for="pLoc">기타 위치(지도에 없을 때)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"></div>
+   <div><label for="pLoc">쓰는 곳 기타 위치(지도에 없을 때)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"></div>
   </div>
+  <label for="pSto">새 상자 보관 위치 (쓰는 곳과 다를 때)</label><input id="pSto" list="locs" placeholder="예: 3번 창고">
+  <p class="sub">위 지도에서 고른 칸이 '쓰는 곳'(개봉한 약 자리)이에요. 안 뜯은 새 상자를 다른 곳에 두면 여기에 적으세요. 입고·개봉을 찍을 때 어디에 둘지 알려 줘요.</p>
   <datalist id="locs"></datalist>
   </details>
   <label>보관 위치 <span class="sub" id="spotLab"></span></label>
@@ -573,13 +576,17 @@ function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 �
 
 /* ---------- 계산 ---------- */
 const lotsOf=pid=>Object.entries(L).filter(([,v])=>v.pid===pid&&v.qty>0).map(([id,v])=>({id,...v})).sort((a,b)=>a.exp<b.exp?-1:1);
-const total=pid=>lotsOf(pid).reduce((s,x)=>s+x.qty,0);
+const total=pid=>lotsOf(pid).reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0);
 function stat(pid){
-  const p=P[pid],ls=lotsOf(pid),tot=ls.reduce((s,x)=>s+x.qty,0),e=ls[0]?.exp,n=e?days(e):null;
-  const ord=((+p.min||0)>0&&tot<=+p.min)||(!!p.lvl&&p.pct!=null&&p.pct<(+p.lvlMin||25));
+  const p=P[pid],ls=lotsOf(pid),tot=ls.reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0),expd=ls.reduce((s,x)=>s+(days(x.exp)<0?x.qty:0),0),e=ls[0]?.exp,n=e?days(e):null;
+  /* 주문 알림: noOrd===true 이거나(끔), 옛 약(noOrd 없음)이 기준 0이면 알림 없음. 새로 만든 약은 기준 0 = 새 상자 0개일 때 주문 필요. 만료된 상자는 재고로 안 셈 */
+  const off=p.noOrd===true||(p.noOrd===undefined&&!(+p.min>0)),cntRule=!off&&(!p.lvl||+p.min>0)&&tot<=(+p.min||0);
+  const ord=cntRule||(!!p.lvl&&p.pct!=null&&p.pct<=(+p.lvlMin||25)&&tot<=1);  /* 잔량: 기준 % 이하이고 통이 하나 이하일 때만(여분 통이 있으면 안 떠요) */
   const c=n===null?'none':n<0?'exp':n<=30?'30':n<=(+p.warn||90)?'warn':'ok';
-  return {p,ls,tot,e,n,ord,c};
+  const out=tot===0&&!p.lvl,ordd=ord&&!!p.ordAt,need=ord&&!ordd;
+  return {p,ls,tot,expd,e,n,ord,off,out,ordd,need,c};
 }
+const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}</span>`:'');
 const findP=g=>Object.keys(P).find(k=>P[k].gtin===g);
 /* ---------- 약장 지도 (사진 기준 배치) ---------- */
 const ZONES=[];
@@ -605,6 +612,11 @@ function czCells(z){const R=Math.min(12,Math.max(1,+z.rows||1)),C=Math.min(8,Mat
 function rebuildSpots(){for(const k in SPOT)delete SPOT[k];ZONES.forEach(z=>z.cells.forEach(c=>SPOT[c.id]=c));czList().forEach(z=>czCells(z).forEach(c=>SPOT[c.id]=c))}
 rebuildSpots();
 const locOf=p=>p.spot&&SPOT[p.spot]?SPOT[p.spot].l:(p.loc||'');
+/* 쓰는 곳(약장 칸·기타 위치) / 새 상자 보관 위치(stoLoc) — 위치가 둘일 때만 이름표를 붙여요 */
+const stoOf=p=>{const s=(p.stoLoc||'').trim();return s&&s!==locOf(p)?s:''};
+const locLine=p=>{const l=locOf(p),s=stoOf(p);return s?(l?' · 쓰는 곳: '+esc(l):'')+' · 보관: '+esc(s):(l?' · '+esc(l):'')};
+const inGuide=p=>stoOf(p)?' · 새 상자는 '+stoOf(p)+'에 두세요':'';
+const openGuide=p=>{const l=locOf(p),s=stoOf(p);return s&&l?' · '+s+'에서 꺼내 '+l+'에 두세요':l?' · '+l+'에 두세요':s?' · '+s+'에서 꺼내 쓰세요':''};
 function mapHTML(sel,info,edit){
   const cell=c=>{const i=info?.[c.id];const st=(i?.w&&i.w!=='ok'?' s-'+i.w:'')+(c.top?' top':'');
     return `<button type="button" class="cell${c.id===sel?' on':''}${st}" data-spot="${c.id}" style="grid-column:${c.c}/span 1;grid-row:${c.r}/span ${c.rs||1}" aria-label="${esc(c.l)}" ${c.off?'disabled':''}>${c.off?(c.offT||'모니터'):esc(c.s)}${i?.n?`<b>${i.n}</b>`:''}</button>`};
@@ -637,6 +649,7 @@ function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
   const from=l.qty||0,to=Math.max(0,from+delta),d=to-from;
   inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
+  if(type==='in'&&d>0&&P[l.pid]?.ordAt){const q={...P[l.pid]};delete q.ordAt;put('products',l.pid,q)}
   const gid=rid('g');
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||''});
   return gid;
@@ -664,13 +677,13 @@ function render(){
   rebuildSpots();
   const all=Object.keys(P).map(id=>({id,...stat(id)}));
   const cnt={ord:0,exp:0,'30':0,warn:0};
-  all.forEach(x=>{if(x.ord)cnt.ord++;if(x.c==='exp')cnt.exp++;if(x.n!==null&&x.n>=0&&x.n<=30)cnt['30']++;if(x.c==='warn'||x.c==='30')cnt.warn++});
+  all.forEach(x=>{if(x.need)cnt.ord++;if(x.c==='exp')cnt.exp++;if(x.n!==null&&x.n>=0&&x.n<=30)cnt['30']++;if(x.c==='warn'||x.c==='30')cnt.warn++});
   $('nOrd').textContent=cnt.ord;$('nExp').textContent=cnt.exp;$('n30').textContent=cnt['30'];$('n90').textContent=cnt.warn;
   const nDue=all.filter(x=>isDue(x.p)).length;$('tabChk').textContent=nDue?`정기 확인 (${nDue})`:'정기 확인';
   $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk';
   $('mapBox').hidden=tab!=='map'&&tab!=='chk';
   $('copyBtn').textContent=tab==='order'?'주문 목록 복사':'임박 목록 복사';
-  const locs=[...new Set(Object.values(P).map(p=>p.loc).filter(Boolean))];
+  const locs=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))];
   $('locs').innerHTML=locs.map(l=>`<option value="${esc(l)}">`).join('');
   if(tab==='log')return renderLog();
   if(tab==='chk'){
@@ -684,19 +697,19 @@ function render(){
     $('mapBox').innerHTML=`<p class="maph">${mapSel?esc(SPOT[mapSel].l):'칸을 누르면 들어 있는 약이 보여요'}</p>`+mapHTML(mapSel,info,true);
   }
   const q=$('q').value.trim().toLowerCase();
-  let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p)].join(' ').toLowerCase().includes(q));
+  let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
   if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel):[];
-  if(tab==='order')rows=rows.filter(x=>x.ord);
+  if(tab==='order')rows=rows.filter(x=>x.ord).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||a.p.name.localeCompare(b.p.name));
   if(tab==='chk'){
     const cr=rows.filter(x=>x.p.solo&&(!mapSel||x.p.spot===mapSel)).sort((a,b)=>(isDue(b.p)-isDue(a.p))||((a.p.chk||0)-(b.p.chk||0))||a.p.name.localeCompare(b.p.name));
-    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${x.ord?'<span class="tag t-ord">주문 필요</span>':''}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 미만 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${+x.p.min>0?'주문 기준 '+esc(+x.p.min)+esc(un(x.p))+' 이하':(x.p.lvl?'잔량으로 판단':'주문 알림 없음')}${locOf(x.p)?' · '+esc(locOf(x.p)):''}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
+    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
     return}
-  if(filter==='ord')rows=rows.filter(x=>x.ord);
+  if(filter==='ord')rows=rows.filter(x=>x.need);
   if(filter==='exp')rows=rows.filter(x=>x.c==='exp');
   if(filter==='30')rows=rows.filter(x=>x.n!==null&&x.n>=0&&x.n<=30);
   if(filter==='warn')rows=rows.filter(x=>x.c==='warn'||x.c==='30');
-  rows.sort((a,b)=>(b.ord-a.ord)||((a.n??1e9)-(b.n??1e9))||a.p.name.localeCompare(b.p.name));
-  $('list').innerHTML=rows.length?rows.map(x=>`<button class="it c-${x.c}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${x.ord?'<span class="tag t-ord">주문 필요</span>':''}${x.p.mode==='count'?'<span class="tag t-cnt">실사</span>':''}${x.p.solo?(isDue(x.p)?'<span class="tag t-due">확인 필요</span>':'<span class="tag t-chk">정기 확인</span>'):''}</h3><small>미개봉 ${esc(x.tot)}${esc(un(x.p))} / 최소 ${esc(+x.p.min||0)}${x.ls.length>1?' · 기한 '+esc(x.ls.length)+'종':''}${locOf(x.p)?' · '+esc(locOf(x.p)):''}</small></div><div class="r">${x.e?`<b>${dlab(x.n)}</b><small>${esc(short(x.e))}</small>`:'<small>재고 없음</small>'}</div></button>`).join('')
+  if(tab!=='order')rows.sort((a,b)=>(b.need-a.need)||(b.out-a.out)||((a.n??1e9)-(b.n??1e9))||a.p.name.localeCompare(b.p.name));
+  $('list').innerHTML=rows.length?rows.map(x=>{const b=`<button class="it c-${x.c}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${ordTags(x)}${x.p.mode==='count'?'<span class="tag t-cnt">실사</span>':''}${x.p.solo?(isDue(x.p)?'<span class="tag t-due">확인 필요</span>':'<span class="tag t-chk">정기 확인</span>'):''}</h3><small>미개봉 ${esc(x.tot)}${esc(un(x.p))}${x.expd?' (만료 '+esc(x.expd)+' 포함 안 함)':''} / 최소 ${esc(+x.p.min||0)}${x.ls.length>1?' · 기한 '+esc(x.ls.length)+'종':''}${locLine(x.p)}</small></div><div class="r">${x.e?`<b>${dlab(x.n)}</b><small>${esc(short(x.e))}</small>`:'<small>재고 없음</small>'}</div></button>`;const sd=tab==='order'?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b}).join('')
    :`<div class="empty">${tab==='map'?(mapSel?'이 칸에 지정된 약이 없어요. 약을 눌러 보관 위치에서 칸을 고르세요.':'위 그림에서 칸을 누르세요.'):Object.keys(P).length?(tab==='order'?'주문이 필요한 약이 없습니다.':'조건에 맞는 약이 없습니다.'):'아직 등록된 약이 없습니다.<br>입고 모드에서 약 상자 바코드를 찍어 시작하세요.'}</div>`;
 }
 const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-adj'],dis:['폐기','k-dis']};
@@ -726,7 +739,7 @@ function openP(pid,code){
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
-  $('pMin').value=p.min??1;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
+  $('pMin').value=p.min??1;$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   renderLots();
@@ -789,20 +802,21 @@ $('dpS').addEventListener('click',e=>{if(e.target.id==='dpS')$('dpS').classList.
 $('pExp').addEventListener('click',()=>dpOpen('pExp','pHint'));
 $('iExp').addEventListener('click',()=>dpOpen('iExp','iHint'));
 $('pMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setRadio(b.dataset.v);if(b.dataset.v==='count')setChk(true)}});
+$('pLvlC').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('pLvlN').value=b.dataset.p});
 $('pLvl').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setLvl(b.dataset.v==='1')});
 $('pChk').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setChk(b.dataset.v==='1')});
 $('pf').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('pName').value.trim();if(!name)return;
   const base=editPid?P[editPid]:{gtin:pendCode?pendCode.gtin:'',created:Date.now()};
-  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot};
+  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot};
   if(!editPid){
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
     if(qty>0&&!exp){$('pHint').textContent='유통기한을 선택하세요(재고가 없으면 상자 수 0)';dpOpen('pExp','pHint');return}
     const same=!pendCode&&Object.keys(P).find(k=>P[k].name.trim().toLowerCase()===name.toLowerCase());
     const pid=same||(pendCode?.gtin?'g'+pendCode.gtin.replace(/\W/g,'_'):rid('p'));
     if(!same)put('products',pid,o);
-    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{serials:pendCode?.serial?[pendCode.serial]:[]});toast(`${name} 입고 +${qty} · ${short(exp)}`,G[g].grp)}
+    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{serials:pendCode?.serial?[pendCode.serial]:[]});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
     else say(`${name} 등록됨`);
   }else{put('products',editPid,o);say(`${name} 저장됨`)}
   closeAll();render();
@@ -822,7 +836,7 @@ function openIn(pid,code){
   inPid=pid;inCode=code;$('iTitle').textContent=P[pid].name+' 입고';
   const ls=Object.values(L).filter(l=>l.pid===pid).map(l=>l.exp);const ex=[...new Set(ls)].filter(e=>days(e)>=-30).sort().slice(-4);
   $('iChips').innerHTML=ex.map(e=>`<button type="button" data-e="${esc(e)}">${esc(e)}</button>`).join('');
-  $('aiHintI').textContent='';$('iExp').value='';$('iQty').value=1;$('iLot').value='';hint('iExp','iHint');
+  $('aiHintI').textContent='';$('iExp').value=code?.exp||'';$('iQty').value=1;$('iLot').value=code?.lot||'';hint('iExp','iHint');
   $('iSheet').classList.add('on');
 }
 $('iChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('iExp').value=b.dataset.e;hint('iExp','iHint')}});
@@ -830,7 +844,7 @@ $('iExp').addEventListener('input',()=>hint('iExp','iHint'));
 $('inf').addEventListener('submit',e=>{
   e.preventDefault();const exp=parseExp($('iExp').value);if(!exp){$('iHint').textContent='유통기한을 선택하세요';dpOpen('iExp','iHint');return}
   const n=Math.max(1,+$('iQty').value||1);const lid=findOrMakeLot(inPid,exp,$('iLot').value.trim());
-  const g=changeLot(lid,n,'in');closeAll();render();toast(`${P[inPid].name} 입고 +${n} · ${short(exp)} (미개봉 ${total(inPid)})`,G[g].grp);
+  const g=changeLot(lid,n,'in');closeAll();render();toast(`${P[inPid].name} 입고 +${n} · ${short(exp)} (미개봉 ${total(inPid)})${inGuide(P[inPid])}`,G[g].grp);
 });
 
 /* ---------- 약장 추가·수정 ---------- */
@@ -859,23 +873,24 @@ document.querySelectorAll('.sheet:not(#dpS)').forEach(s=>s.addEventListener('cli
 
 /* ---------- 스캔 처리 ---------- */
 function afterOpen(pid,grp,extra){
-  const s=stat(pid);let t=`${s.p.name} 개봉 −1 · 미개봉 ${s.tot}상자 남음`;
+  const s=stat(pid);let t=`${s.p.name} 개봉 −1 · 미개봉 ${s.tot}상자 남음${openGuide(s.p)}`;
   if(s.ord)t+=' · 주문 필요!';if(s.p.openDays)t+=` · 개봉 후 ${s.p.openDays}일`;if(extra)t+=' '+extra;
   render();toast(t,grp);
 }
 function doIn(code){
   const pid=findP(code.gtin);
   if(!pid){say('처음 등록하는 약이에요. 이름을 확인하고 관리 방식을 정해 주세요.');openP(null,code);return}
-  if(!code.exp){openIn(pid,code);return}
+  if(!code.exp||(P[pid].solo&&!P[pid].lvl)){openIn(pid,code);return}
   const lid=findOrMakeLot(pid,code.exp,code.lot);
   if(code.serial&&(L[lid].serials||[]).includes(code.serial)){say(`${P[pid].name}: 이미 입고한 같은 상자입니다`);return}
   const g=changeLot(lid,1,'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300)});
-  toast(`${P[pid].name} 입고 +1 · ${short(code.exp)} (미개봉 ${total(pid)})`,G[g].grp);render();
+  toast(`${P[pid].name} 입고 +1 · ${short(code.exp)} (미개봉 ${total(pid)})${inGuide(P[pid])}`,G[g].grp);render();
 }
 function doOpen(code){
   const pid=findP(code.gtin);
   if(!pid){say('등록되지 않은 약이에요. 입고 모드에서 먼저 등록하세요.');return}
   const ls=lotsOf(pid),name=P[pid].name;
+  if(P[pid].solo){say(`${name}: 정기 확인 약이에요. 개봉은 안 찍어도 돼요. 입고하려면 위의 입고 버튼을 누르세요.`);return}
   if(!code.exp){
     if(!ls.length){say(`${name}: 기록상 미개봉 재고가 없어요. 약 목록에서 실사로 맞춰 주세요.`);return}
     const g=changeLot(ls[0].id,-1,'open');afterOpen(pid,G[g].grp,`(기한 ${short(ls[0].exp)}에서 차감)`);return;
@@ -906,18 +921,19 @@ $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return ope
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
+  const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;const q={...p};if(q.ordAt){delete q.ordAt;say(`${p.name} 주문함 표시를 지웠어요`)}else{q.ordAt=Date.now();say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}put('products',o.dataset.ordq,q);render();return}
   const b=e.target.closest('.it');if(b)openP(b.dataset.pid,null);
 });
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
-  if(a==='lv'){put('products',pid,{...p,pct:v,chk:Date.now()});render();say(`${p.name} 잔량 ${v}%${v<(+p.lvlMin||25)?' · 주문 필요':''}`);return}
-  if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');put('products',pid,{...p,chk:Date.now()});render();toast(`${p.name} −1 (실사 조정)`,G[g].grp);return}
+  if(a==='lv'){put('products',pid,{...p,pct:v,chk:Date.now()});render();say(`${p.name} 잔량 ${v}%${v<=(+p.lvlMin||25)&&total(pid)<=1?' · 주문 필요':''}`);return}
+  if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');const nx=p.lvl&&total(pid)>0;put('products',pid,{...p,chk:Date.now(),...(nx?{pct:100}:{})});render();toast(`${p.name} −1 (실사 조정)${nx?' · 남은 통 잔량 100%로':''}`,G[g].grp);return}
   if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');put('products',pid,{...p,chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
   put('products',pid,{...p,chk:Date.now()});render();say(`${p.name} 확인 완료`)}
 $('copyBtn').addEventListener('click',async()=>{
   const all=Object.keys(P).map(stat);let txt;
-  if(tab==='order'){const l=all.filter(x=>x.ord);txt=`[주문 필요 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>`- ${x.p.name} (${x.p.lvl&&x.p.pct!=null&&x.p.pct<(+x.p.lvlMin||25)?'잔량 '+x.p.pct+'%':'미개봉 '+x.tot+un(x.p)+' / 최소 '+x.p.min+un(x.p)})`).join('\n'):'없음')}
-  else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}상자${locOf(x.p)?' / '+locOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
+  if(tab==='order'){const l=all.filter(x=>x.need),nd=all.filter(x=>x.ordd).length;txt=`[주문 필요 약품 ${ymd(today())}]\n`+(nd?`(이미 주문함 ${nd}개는 뺐어요)\n`:'')+(l.length?l.map(x=>`- ${x.p.name} (${x.p.lvl&&x.p.pct!=null&&x.p.pct<=(+x.p.lvlMin||25)?'잔량 '+x.p.pct+'%':'미개봉 '+x.tot+un(x.p)+' / 최소 '+x.p.min+un(x.p)})`).join('\n'):'없음')}
+  else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}상자${locOf(x.p)?' / '+locOf(x.p):''}${stoOf(x.p)?' / 보관: '+stoOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
   try{await navigator.clipboard.writeText(txt);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}
 });
 
