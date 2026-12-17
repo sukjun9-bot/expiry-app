@@ -442,7 +442,7 @@ addEventListener('online',pump);setInterval(()=>{if(Q.length)pump();showQ()},500
 const clean=o=>JSON.parse(JSON.stringify(o));
 function put(col,id,o){MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
 /* 약품 일부 칸만 바꿔 보내기(null = 지우기). 다른 사람이 바꾼 다른 칸을 덮어쓰지 않아요 */
-function patchP(pid,f){const p=MAP.products[pid];if(!p)return;const b={};
+function patchP(pid,f){const p=MAP.products[pid];if(!p||!p.name)return;const b={};
   for(const k in f){if(f[k]===null||f[k]===undefined){delete p[k];b[k]=null}else{p[k]=f[k];b[k]=f[k]}}
   if(Object.keys(b).length)enq('PATCH',pathOf('products',pid),clean(b))}
 function drop(col,id){delete MAP[col][id];enq('DELETE',pathOf(col,id))}
@@ -459,7 +459,7 @@ function setAt(parts,val){
 }
 const parts=p=>String(p||'/').split('/').filter(Boolean);
 function syncAll(){
-  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src)m[k]=src[k]}
+  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=src[k]}}
   cancelAnimationFrame(rT);rT=requestAnimationFrame(render);
 }
 async function connect(){
@@ -630,7 +630,7 @@ function mapHTML(sel,info,edit){
   const cz=czList().map(z=>`<div class="zw"><h4>${esc(z.name)}${edit?` <button type="button" class="zed" data-zedit="${esc(z.id)}">수정</button>`:''}</h4><div class="zn zC" style="grid-template-columns:repeat(${Math.min(8,Math.max(1,+z.cols||1))},minmax(0,1fr))">${czCells(z).map(cell).join('')}</div></div>`).join('');
   return `<div class="room"><div class="rl">${zone(L,'zL')}<div>${zone(T,'zT')}<p class="sub" style="margin:2px 0 0;font-size:11px">왼쪽 아래</p></div></div><div>${zone(W,'zW')}<div class="ctr"></div>${zone(B,'zB')}</div><div class="rr">${zone(F,'zF')}</div></div>${cz?`<div class="czs">${cz}</div>`:''}${edit?'<button type="button" id="zAdd" class="ai">+ 약장·보관 장소 추가</button>':''}`;
 }
-let mapSel='',pSpot='';
+let mapSel='',pSpot='',editSnap=null;
 /* 표준코드 목록(심평원 약가마스터 2026-11-30) 조회: 바코드 끝자리로 나눈 100개 파일 중 하나만 받아옴 */
 const SH={};
 function to13(g){
@@ -653,7 +653,7 @@ function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
   const cur=l.qty||0,from=Math.max(0,cur),to=Math.max(0,from+delta),d=to-cur;
   inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
-  if(d>0&&P[l.pid]?.ordAt)patchP(l.pid,{ordAt:null});
+  if(d>0&&P[l.pid]?.ordAt&&(type==='in'||!stat(l.pid).ord))patchP(l.pid,{ordAt:null});
   const gid=rid('g');
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{})});
   return gid;
@@ -661,8 +661,8 @@ function changeLot(lid,delta,type,grp,extra){
 function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
-  if(l){const d=Math.max(-g.d,-(l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
-    if(d||sp)inc('lots',g.lid,d,sp);if(d>0&&P[g.pid]?.ordAt)patchP(g.pid,{ordAt:null})}
+  if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
+    if(d||sp)inc('lots',g.lid,d,sp);if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||!stat(g.pid).ord))patchP(g.pid,{ordAt:null})}
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
@@ -704,16 +704,16 @@ function render(){
   const q=$('q').value.trim().toLowerCase();
   let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
   if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel):[];
-  if(tab==='order')rows=rows.filter(x=>x.ord).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||a.p.name.localeCompare(b.p.name));
+  if(tab==='order')rows=rows.filter(x=>x.ord).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||String(a.p.name||'').localeCompare(String(b.p.name||'')));
   if(tab==='chk'){
-    const cr=rows.filter(x=>x.p.solo&&(!mapSel||x.p.spot===mapSel)).sort((a,b)=>(isDue(b.p)-isDue(a.p))||((a.p.chk||0)-(b.p.chk||0))||a.p.name.localeCompare(b.p.name));
-    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
+    const cr=rows.filter(x=>x.p.solo&&(!mapSel||x.p.spot===mapSel)).sort((a,b)=>(isDue(b.p)-isDue(a.p))||((a.p.chk||0)-(b.p.chk||0))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
+    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl&&x.p.noOrd!==true?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
     return}
   if(filter==='ord')rows=rows.filter(x=>x.need);
   if(filter==='exp')rows=rows.filter(x=>x.c==='exp');
   if(filter==='30')rows=rows.filter(x=>x.n!==null&&x.n>=0&&x.n<=30);
   if(filter==='warn')rows=rows.filter(x=>x.c==='warn'||x.c==='30');
-  if(tab!=='order')rows.sort((a,b)=>(b.need-a.need)||(b.out-a.out)||((a.n??1e9)-(b.n??1e9))||a.p.name.localeCompare(b.p.name));
+  if(tab!=='order')rows.sort((a,b)=>(b.need-a.need)||(b.out-a.out)||((a.n??1e9)-(b.n??1e9))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
   $('list').innerHTML=rows.length?rows.map(x=>{const b=`<button class="it c-${x.c}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${ordTags(x)}${x.p.mode==='count'?'<span class="tag t-cnt">실사</span>':''}${x.p.solo?(isDue(x.p)?'<span class="tag t-due">확인 필요</span>':'<span class="tag t-chk">정기 확인</span>'):''}</h3><small>미개봉 ${esc(x.tot)}${esc(un(x.p))}${x.expd?' (만료 '+esc(x.expd)+' 포함 안 함)':''} / 최소 ${esc(+x.p.min||0)}${x.ls.length>1?' · 기한 '+esc(x.ls.length)+'종':''}${locLine(x.p)}</small></div><div class="r">${x.e?`<b>${dlab(x.n)}</b><small>${esc(short(x.e))}</small>`:'<small>재고 없음</small>'}</div></button>`;const sd=tab==='order'?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b}).join('')
    :`<div class="empty">${tab==='map'?(mapSel?'이 칸에 지정된 약이 없어요. 약을 눌러 보관 위치에서 칸을 고르세요.':'위 그림에서 칸을 누르세요.'):Object.keys(P).length?(tab==='order'?'주문이 필요한 약이 없습니다.':'조건에 맞는 약이 없습니다.'):'아직 등록된 약이 없습니다.<br>입고 모드에서 약 상자 바코드를 찍어 시작하세요.'}</div>`;
 }
@@ -740,7 +740,7 @@ const chkLab=p=>{if(!p.chk)return '확인 기록 없음';const n=Math.floor((Dat
 function setRadio(v){document.querySelectorAll('#pMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
 const radioVal=()=>document.querySelector('#pMode [aria-pressed=true]').dataset.v;
 function openP(pid,code){
-  editPid=pid;pendCode=code;const p=pid?P[pid]:{};
+  editPid=pid;pendCode=code;const p=pid?P[pid]:{};editSnap=pid?clean(P[pid]):null;
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
@@ -818,13 +818,13 @@ $('pf').addEventListener('submit',e=>{
   if(!editPid){
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
     if(qty>0&&!exp){$('pHint').textContent='유통기한을 선택하세요(재고가 없으면 상자 수 0)';dpOpen('pExp','pHint');return}
-    const same=!pendCode&&Object.keys(P).find(k=>P[k].name.trim().toLowerCase()===name.toLowerCase());
+    const same=!pendCode&&Object.keys(P).find(k=>String(P[k].name||'').trim().toLowerCase()===name.toLowerCase());
     const pid=same||(pendCode?.gtin?'g'+pendCode.gtin.replace(/\W/g,'_'):rid('p'));
     if(!same)put('products',pid,o);
-    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{serials:pendCode?.serial?[pendCode.serial]:[],sn:pendCode?.serial||''});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
+    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{...(pendCode?.serial?{serials:[...(L[lid].serials||[]),pendCode.serial].slice(-300)}:{}),sn:pendCode?.serial||''});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
     else say(`${name} 등록됨`);
-  }else{const f={};for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(base[k]))f[k]=o[k];
-    for(const k in base)if(!(k in o))f[k]=null;patchP(editPid,f);say(`${name} 저장됨`)}
+  }else{const f={};const sn0=editSnap||base;for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(sn0[k]))f[k]=o[k];
+    if(!P[editPid]){say('이 약은 이미 삭제됐어요');closeAll();render();return}patchP(editPid,f);say(`${name} 저장됨`)}
   closeAll();render();
 });
 $('pLots').addEventListener('click',e=>{
@@ -865,7 +865,7 @@ $('zf').addEventListener('submit',e=>{e.preventDefault();const name=$('zName').v
   const id=zEdit||rid('z'),o={name,rows:Math.min(12,Math.max(1,+$('zRows').value||1)),cols:Math.min(8,Math.max(1,+$('zCols').value||1)),order:zEdit?Z[zEdit].order:Date.now()};
   put('zones',id,o);rebuildSpots();closeAll();render();say(`${name} ${zEdit?'수정':'추가'}됨`)});
 $('zDel').addEventListener('click',()=>{const id=zEdit,z=Z[id],pre=`Z:${id}-`,ps=Object.keys(P).filter(k=>(P[k].spot||'').startsWith(pre));
-  ask(`${z.name}을(를) 삭제할까요?`,ps.length?`여기에 지정된 약 ${ps.length}개는 위치 미지정으로 바뀝니다. 약 재고는 그대로예요.`:'지정된 약이 없습니다.',[['삭제','del',()=>{ps.forEach(k=>put('products',k,{...P[k],spot:''}));drop('zones',id);rebuildSpots();closeAll();render();say(`${z.name} 삭제됨`)}]])});
+  ask(`${z.name}을(를) 삭제할까요?`,ps.length?`여기에 지정된 약 ${ps.length}개는 위치 미지정으로 바뀝니다. 약 재고는 그대로예요.`:'지정된 약이 없습니다.',[['삭제','del',()=>{ps.forEach(k=>patchP(k,{spot:null}));drop('zones',id);rebuildSpots();closeAll();render();say(`${z.name} 삭제됨`)}]])});
 
 /* ---------- 확인 창 ---------- */
 let askActs=[];
