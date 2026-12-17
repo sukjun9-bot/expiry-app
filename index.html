@@ -441,6 +441,10 @@ async function pump(){
 addEventListener('online',pump);setInterval(()=>{if(Q.length)pump();showQ()},5000);
 const clean=o=>JSON.parse(JSON.stringify(o));
 function put(col,id,o){MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
+/* 약품 일부 칸만 바꿔 보내기(null = 지우기). 다른 사람이 바꾼 다른 칸을 덮어쓰지 않아요 */
+function patchP(pid,f){const p=MAP.products[pid];if(!p)return;const b={};
+  for(const k in f){if(f[k]===null||f[k]===undefined){delete p[k];b[k]=null}else{p[k]=f[k];b[k]=f[k]}}
+  if(Object.keys(b).length)enq('PATCH',pathOf('products',pid),clean(b))}
 function drop(col,id){delete MAP[col][id];enq('DELETE',pathOf(col,id))}
 /* 개수 바꾸기는 '서버에서 더하기'로 보내서, 두 사람이 동시에 해도 서로 덮어쓰지 않는다 */
 function inc(col,id,d,patch){const o=MAP[col][id];if(!o||!d&&!patch)return;
@@ -580,11 +584,11 @@ const total=pid=>lotsOf(pid).reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0);
 function stat(pid){
   const p=P[pid],ls=lotsOf(pid),tot=ls.reduce((s,x)=>s+(days(x.exp)<0?0:x.qty),0),expd=ls.reduce((s,x)=>s+(days(x.exp)<0?x.qty:0),0),e=ls[0]?.exp,n=e?days(e):null;
   /* 주문 알림: noOrd===true 이거나(끔), 옛 약(noOrd 없음)이 기준 0이면 알림 없음. 새로 만든 약은 기준 0 = 새 상자 0개일 때 주문 필요. 만료된 상자는 재고로 안 셈 */
-  const off=p.noOrd===true||(p.noOrd===undefined&&!(+p.min>0)),cntRule=!off&&(!p.lvl||+p.min>0)&&tot<=(+p.min||0);
-  const ord=cntRule||(!!p.lvl&&p.pct!=null&&p.pct<=(+p.lvlMin||25)&&tot<=1);  /* 잔량: 기준 % 이하이고 통이 하나 이하일 때만(여분 통이 있으면 안 떠요) */
+  const off=p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0)),cntRule=!off&&(!p.lvl||+p.min>0)&&tot<=(+p.min||0);
+  const lvlOrd=!!p.lvl&&p.noOrd!==true&&p.pct!=null&&p.pct<=(+p.lvlMin||25)&&tot<=1;const ord=cntRule||lvlOrd;  /* 잔량: 기준 % 이하이고 통이 하나 이하일 때만(여분 통이 있으면 안 떠요) */
   const c=n===null?'none':n<0?'exp':n<=30?'30':n<=(+p.warn||90)?'warn':'ok';
   const out=tot===0&&!p.lvl,ordd=ord&&!!p.ordAt,need=ord&&!ordd;
-  return {p,ls,tot,expd,e,n,ord,off,out,ordd,need,c};
+  return {p,ls,tot,expd,e,n,ord,lvlOrd,off,out,ordd,need,c};
 }
 const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}</span>`:'');
 const findP=g=>Object.keys(P).find(k=>P[k].gtin===g);
@@ -647,17 +651,18 @@ async function lookup(g){
 /* ---------- 기록 / 취소 ---------- */
 function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
-  const from=l.qty||0,to=Math.max(0,from+delta),d=to-from;
+  const cur=l.qty||0,from=Math.max(0,cur),to=Math.max(0,from+delta),d=to-cur;
   inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
-  if(type==='in'&&d>0&&P[l.pid]?.ordAt){const q={...P[l.pid]};delete q.ordAt;put('products',l.pid,q)}
+  if(d>0&&P[l.pid]?.ordAt)patchP(l.pid,{ordAt:null});
   const gid=rid('g');
-  put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||''});
+  put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{})});
   return gid;
 }
 function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
-  if(l)inc('lots',g.lid,-g.d);
+  if(l){const d=Math.max(-g.d,-(l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
+    if(d||sp)inc('lots',g.lid,d,sp);if(d>0&&P[g.pid]?.ordAt)patchP(g.pid,{ordAt:null})}
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
@@ -694,7 +699,7 @@ function render(){
   if(tab==='map'){
     const rank={exp:4,'30':3,warn:2,ok:1,none:0},info={};
     all.forEach(x=>{const k=x.p.spot;if(!k)return;const i=info[k]||(info[k]={n:0,w:'none'});i.n++;if(rank[x.c]>rank[i.w])i.w=x.c});
-    $('mapBox').innerHTML=`<p class="maph">${mapSel?esc(SPOT[mapSel].l):'칸을 누르면 들어 있는 약이 보여요'}</p>`+mapHTML(mapSel,info,true);
+    $('mapBox').innerHTML=`<p class="maph">${mapSel?esc(SPOT[mapSel]?.l||''):'칸을 누르면 들어 있는 약이 보여요'}</p>`+mapHTML(mapSel,info,true);
   }
   const q=$('q').value.trim().toLowerCase();
   let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
@@ -716,7 +721,7 @@ const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-
 async function renderLog(){
   const rows=Object.entries(G).sort((a,b)=>b[1].t-a[1].t).slice(0,150);
   const ids=[...new Set(rows.flatMap(([,g])=>[g.by,g.undoneBy]).filter(id=>id&&!(id in NAMES)))];
-  const nm=id=>id?(NAMES[id]||''):'';
+  const nm=id=>id?(NAMES[id]||id):'';
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
   $('list').innerHTML=rows.length?rows.map(([id,g])=>{const [lab,k]=TY[g.type]||[g.type,''];const amt=g.type==='adj'||g.type==='dis'?`${g.from}→${g.to}`:(g.d>0?'+':'')+g.d;
     return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)} · 기한 ${esc(short(g.exp))}${nm(g.by)?' · '+esc(nm(g.by)):''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
@@ -739,7 +744,7 @@ function openP(pid,code){
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
-  $('pMin').value=p.min??1;$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
+  $('pMin').value=p.min??1;$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   renderLots();
@@ -769,7 +774,7 @@ $('sug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.pid){const pid=b.dataset.pid;closeAll();openIn(pid,null);return}
   $('pName').value=b.dataset.ko;if(b.dataset.en&&!$('pAlias').value)$('pAlias').value=b.dataset.en;
   if(!$('pFirst').hidden&&!$('pExp').value)dpOpen('pExp','pHint')});
-function drawPMap(){$('pMap').innerHTML=mapHTML(pSpot);$('spotLab').textContent=pSpot?'· '+SPOT[pSpot].l:'· 그림에서 칸을 누르세요'}
+function drawPMap(){$('pMap').innerHTML=mapHTML(pSpot);$('spotLab').textContent=pSpot&&SPOT[pSpot]?'· '+SPOT[pSpot].l:'· 그림에서 칸을 누르세요'}
 $('pMap').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(!b)return;pSpot=pSpot===b.dataset.spot?'':b.dataset.spot;drawPMap()});
 function renderLots(){
   const el=$('pLots');if(!editPid){el.hidden=true;return}
@@ -816,9 +821,10 @@ $('pf').addEventListener('submit',e=>{
     const same=!pendCode&&Object.keys(P).find(k=>P[k].name.trim().toLowerCase()===name.toLowerCase());
     const pid=same||(pendCode?.gtin?'g'+pendCode.gtin.replace(/\W/g,'_'):rid('p'));
     if(!same)put('products',pid,o);
-    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{serials:pendCode?.serial?[pendCode.serial]:[]});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
+    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty,'in',null,{serials:pendCode?.serial?[pendCode.serial]:[],sn:pendCode?.serial||''});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
     else say(`${name} 등록됨`);
-  }else{put('products',editPid,o);say(`${name} 저장됨`)}
+  }else{const f={};for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(base[k]))f[k]=o[k];
+    for(const k in base)if(!(k in o))f[k]=null;patchP(editPid,f);say(`${name} 저장됨`)}
   closeAll();render();
 });
 $('pLots').addEventListener('click',e=>{
@@ -873,7 +879,7 @@ document.querySelectorAll('.sheet:not(#dpS)').forEach(s=>s.addEventListener('cli
 
 /* ---------- 스캔 처리 ---------- */
 function afterOpen(pid,grp,extra){
-  const s=stat(pid);let t=`${s.p.name} 개봉 −1 · 미개봉 ${s.tot}상자 남음${openGuide(s.p)}`;
+  const s=stat(pid);let t=`${s.p.name} 개봉 −1 · 미개봉 ${s.tot}${un(s.p)} 남음${openGuide(s.p)}`;
   if(s.ord)t+=' · 주문 필요!';if(s.p.openDays)t+=` · 개봉 후 ${s.p.openDays}일`;if(extra)t+=' '+extra;
   render();toast(t,grp);
 }
@@ -883,7 +889,7 @@ function doIn(code){
   if(!code.exp||(P[pid].solo&&!P[pid].lvl)){openIn(pid,code);return}
   const lid=findOrMakeLot(pid,code.exp,code.lot);
   if(code.serial&&(L[lid].serials||[]).includes(code.serial)){say(`${P[pid].name}: 이미 입고한 같은 상자입니다`);return}
-  const g=changeLot(lid,1,'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300)});
+  const g=changeLot(lid,1,'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300),sn:code.serial||''});
   toast(`${P[pid].name} 입고 +1 · ${short(code.exp)} (미개봉 ${total(pid)})${inGuide(P[pid])}`,G[g].grp);render();
 }
 function doOpen(code){
@@ -896,7 +902,7 @@ function doOpen(code){
     const g=changeLot(ls[0].id,-1,'open');afterOpen(pid,G[g].grp,`(기한 ${short(ls[0].exp)}에서 차감)`);return;
   }
   const mine=ls.find(l=>l.exp===code.exp&&(l.lot||'')===(code.lot||''))||ls.find(l=>l.exp===code.exp);
-  const earlier=ls.filter(l=>l.exp<code.exp);
+  const earlier=ls.filter(l=>l.exp<code.exp&&days(l.exp)>=0);
   const openMine=grp=>{if(mine){const g=changeLot(mine.id,-1,'open',grp);return G[g].grp}say(`${name} ${short(code.exp)} 상자는 입고 기록이 없어요(입고 누락). 재고는 그대로 둡니다.`);return grp};
   if(!earlier.length){const grp=openMine();if(mine)afterOpen(pid,grp);return}
   const e0=earlier[0],cntE=earlier.reduce((s,x)=>s+x.qty,0);
@@ -921,18 +927,18 @@ $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return ope
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
-  const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;const q={...p};if(q.ordAt){delete q.ordAt;say(`${p.name} 주문함 표시를 지웠어요`)}else{q.ordAt=Date.now();say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}put('products',o.dataset.ordq,q);render();return}
+  const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;if(p.ordAt){patchP(o.dataset.ordq,{ordAt:null});say(`${p.name} 주문함 표시를 지웠어요`)}else{patchP(o.dataset.ordq,{ordAt:Date.now()});say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}render();return}
   const b=e.target.closest('.it');if(b)openP(b.dataset.pid,null);
 });
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
-  if(a==='lv'){put('products',pid,{...p,pct:v,chk:Date.now()});render();say(`${p.name} 잔량 ${v}%${v<=(+p.lvlMin||25)&&total(pid)<=1?' · 주문 필요':''}`);return}
-  if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');const nx=p.lvl&&total(pid)>0;put('products',pid,{...p,chk:Date.now(),...(nx?{pct:100}:{})});render();toast(`${p.name} −1 (실사 조정)${nx?' · 남은 통 잔량 100%로':''}`,G[g].grp);return}
-  if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');put('products',pid,{...p,chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
-  put('products',pid,{...p,chk:Date.now()});render();say(`${p.name} 확인 완료`)}
+  if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt)patchP(pid,{ordAt:null});render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
+  if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');const nx=p.lvl&&total(pid)>0;patchP(pid,{chk:Date.now(),...(p.lvl?{pct:nx?100:0}:{})});render();toast(`${p.name} −1 (실사 조정)${nx?' · 남은 통 잔량 100%로':''}`,G[g].grp);return}
+  if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');patchP(pid,{chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
+  patchP(pid,{chk:Date.now()});render();say(`${p.name} 확인 완료`)}
 $('copyBtn').addEventListener('click',async()=>{
   const all=Object.keys(P).map(stat);let txt;
-  if(tab==='order'){const l=all.filter(x=>x.need),nd=all.filter(x=>x.ordd).length;txt=`[주문 필요 약품 ${ymd(today())}]\n`+(nd?`(이미 주문함 ${nd}개는 뺐어요)\n`:'')+(l.length?l.map(x=>`- ${x.p.name} (${x.p.lvl&&x.p.pct!=null&&x.p.pct<=(+x.p.lvlMin||25)?'잔량 '+x.p.pct+'%':'미개봉 '+x.tot+un(x.p)+' / 최소 '+x.p.min+un(x.p)})`).join('\n'):'없음')}
+  if(tab==='order'){const l=all.filter(x=>x.need),nd=all.filter(x=>x.ordd).length;txt=`[주문 필요 약품 ${ymd(today())}]\n`+(nd?`(이미 주문함 ${nd}개는 뺐어요)\n`:'')+(l.length?l.map(x=>`- ${x.p.name} (${x.lvlOrd?'잔량 '+x.p.pct+'%':'미개봉 '+x.tot+un(x.p)+' / 최소 '+x.p.min+un(x.p)})`).join('\n'):'없음')}
   else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}상자${locOf(x.p)?' / '+locOf(x.p):''}${stoOf(x.p)?' / 보관: '+stoOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
   try{await navigator.clipboard.writeText(txt);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}
 });
@@ -967,7 +973,7 @@ $('aiPhoto').addEventListener('change',async e=>{
 
 /* ---------- 사진 스캔 ---------- */
 let zx=null;
-function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=no;document.head.appendChild(s)}))}
+function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;no()};document.head.appendChild(s)}))}
 const ZW='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist';
 let zw=null;
 function loadZW(){return zw||(zw=new Promise((ok,no)=>{const s=document.createElement('script');s.src=ZW+'/iife/reader/index.js';s.onload=()=>{try{window.ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?ZW+'/reader/'+p:pre+p},fireImmediately:true})}catch{}ok(window.ZXingWASM)};s.onerror=()=>{zw=null;no(new Error('zw'))};document.head.appendChild(s)}))}
