@@ -972,11 +972,12 @@ $('copyBtn').addEventListener('click',async()=>{
 /* ---------- 주문서(사진) 만들기 ---------- */
 let OR=[],oBlob=null,oText='';
 const ordDefQty=x=>{const mx=+x.p.max||0;if(mx>0)return Math.max(1,mx-x.tot);return 1};
+function oSub(r){const after=r.tot+r.q;
+  return r.lvl?`잔량 ${r.pct==null?'?':r.pct}% · 주문 ${r.q}${r.unit}`:`현재 ${r.tot} · ${r.max>0?'최대 '+r.max:'기준 '+r.min} → 주문 후 <b${r.max>0&&after>r.max?' style="color:var(--red)"':''}>${after}</b>`}
 function oDraw(){
-  $('oRows').innerHTML=OR.length?OR.map((r,i)=>`<div class="ck" style="align-items:center"><label style="display:flex;gap:8px;align-items:center;flex:1;margin:0;min-width:0"><input type="checkbox" data-oi="${i}" ${r.on?'checked':''} style="width:auto;min-height:0"><span style="overflow-wrap:anywhere"><b>${esc(r.name)}</b><br><small style="color:var(--mut)">${esc(r.info)}</small></span></label><div class="st"><button type="button" data-od="${i}" data-v="-1" aria-label="줄이기">−</button><b>${r.q}${esc(r.unit)}</b><button type="button" data-od="${i}" data-v="1" aria-label="늘리기">+</button></div></div>`).join(''):'<p class="sub">주문이 필요한 약이 없어요.</p>'}
+  $('oRows').innerHTML=OR.length?OR.map((r,i)=>`<div class="ck" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><label style="display:flex;gap:8px;align-items:center;margin:0;min-width:0"><input type="checkbox" data-oi="${i}" ${r.on?'checked':''} style="width:auto;min-height:0"><b style="overflow-wrap:anywhere">${esc(r.name)}</b></label><div style="text-align:center"><div class="st"><button type="button" data-od="${i}" data-v="-1" aria-label="줄이기">−</button><b>${r.q}${esc(r.unit)}</b><button type="button" data-od="${i}" data-v="1" aria-label="늘리기">+</button></div><small style="display:block;color:var(--mut);font-size:12px;margin-top:3px">${oSub(r)}</small></div></div>`).join(''):'<p class="sub">주문이 필요한 약이 없어요.</p>'}
 function openOrder(){
-  OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:un(x.p),q:ordDefQty(x),on:true,
-    info:x.p.lvl&&x.p.pct!=null?`잔량 ${x.p.pct}%`:`현재 ${x.tot}${un(x.p)} · 기준 ${+x.p.min||0}${un(x.p)}${+x.p.max>0?' · 최대 '+x.p.max:''}`}));
+  OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:un(x.p),q:ordDefQty(x),on:true,tot:x.tot,min:+x.p.min||0,max:+x.p.max||0,lvl:!!x.p.lvl,pct:x.p.pct}));
   oBlob=null;$('oOut').hidden=true;$('oMake').hidden=false;oDraw();$('oSheet').classList.add('on')}
 function oCanvas(rows){
   const W=900,H0=150,RH=76,F='"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif',dt=new Date();
