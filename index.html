@@ -428,7 +428,8 @@ let denyShown=false;
 const saveErr=e=>{if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true)}else say('저장 실패: 인터넷 연결을 확인하세요')};
 /* ---- 저장 대기열: 순서대로 보내고, 실패하면 이 폰에 보관했다가 다시 보낸다(새로고침해도 남음) ---- */
 const QK='exp-q-'+ROOM,QLK='exp-ql-'+ROOM,TABID=Math.random().toString(36).slice(2);let Q=[];
-const qLoad=()=>{try{Q=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){Q=[]}};qLoad();
+let qMem=false;  /* 저장 공간이 막히면 메모리의 목록을 그대로 써요 */
+const qLoad=()=>{if(qMem)return;try{Q=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){}};qLoad();
 /* 화면(탭)이 둘 이상 열려 있어도 한 곳만 보내도록 '보내는 권한'을 나눠 가진다 */
 const lockOk=()=>{try{const v=(localStorage.getItem(QLK)||'').split('|');if(v[0]&&v[0]!==TABID&&Date.now()-(+v[1]||0)<10000)return false;localStorage.setItem(QLK,TABID+'|'+Date.now());return true}catch(e){return true}};
 addEventListener('storage',e=>{if(e.key===QK){qLoad();showQ()}});
@@ -437,7 +438,7 @@ function showQ(){let e=$('qMsg');if(!e)return;
   if(!Q.length){e.hidden=true;return}
   const old=Date.now()-Q[0].t>30000;e.hidden=false;e.textContent=(old?'⚠ ':'')+'저장 대기 '+Q.length+'건 · 인터넷이 연결되면 자동으로 저장돼요'+(old?'. 이 화면을 닫지 마세요':'');
   e.style.color=old?'#ff8a80':''}
-const qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}showQ()};
+const qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q));qMem=false}catch(e){qMem=true}showQ()};
 function enq(m,path,body){qLoad();Q.push({id:TABID+Date.now()+Math.random(),m,path,body,t:Date.now()});qSave();pump()}
 async function pump(){
   if(qBusy||!ROOM)return;qBusy=true;
@@ -446,11 +447,12 @@ async function pump(){
     qLoad();if(!Q.length){try{if((localStorage.getItem(QLK)||'').startsWith(TABID+'|'))localStorage.removeItem(QLK)}catch(e){}break}
     if(!lockOk()){await new Promise(r=>setTimeout(r,1500));continue}
     const o=Q[0];
-    try{await api(o.m,o.path,o.body);done(o)}
-    catch(e){
+    const lk=setInterval(lockOk,3000);
+    try{await api(o.m,o.path,o.body);clearInterval(lk);done(o);if(/^core\//.test(o.path))syncAll()}
+    catch(e){clearInterval(lk);
       if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true);break}
       if(e&&e.status===400&&o.m==='PATCH'&&o.body&&o.body.qty&&o.body.qty['.sv']){ // 서버 증감을 못 쓰면 읽고 더해서 저장
-        try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);done(o);continue}catch(e2){}
+        try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);done(o);if(/^core\//.test(o.path))syncAll();continue}catch(e2){}
       }
       if(e&&e.status===400){done(o);continue}
       await new Promise(r=>setTimeout(r,3000));
@@ -479,7 +481,7 @@ function setAt(parts,val){
 }
 const parts=p=>String(p||'/').split('/').filter(Boolean);
 function syncAll(){
-  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=src[k]}}
+  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=(src[k]&&typeof src[k]==='object')?{...src[k]}:src[k]}}
   qLoad();for(const o of Q){const m=/^core\/(products|lots|zones|staff)\/([^\/]+)$/.exec(o.path);if(!m)continue;const c=MAP[m[1]],id=m[2];
     if(o.m==='PUT')c[id]=clean(o.body);else if(o.m==='DELETE')delete c[id];
     else if(o.m==='PATCH'&&c[id]){for(const k in o.body){const v=o.body[k];if(v&&v['.sv'])c[id][k]=(c[id][k]||0)+v['.sv'].increment;else if(v===null)delete c[id][k];else c[id][k]=v}}}
@@ -612,9 +614,10 @@ function stat(pid){
   const off=p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0)),cntRule=!off&&(!p.lvl||+p.min>0)&&tot<=(+p.min||0);
   const lvlOrd=!!p.lvl&&p.noOrd!==true&&p.pct!=null&&p.pct<=(+p.lvlMin||25)&&tot<=1;const ord=cntRule||lvlOrd;  /* 잔량: 기준 % 이하이고 통이 하나 이하일 때만(여분 통이 있으면 안 떠요) */
   const c=n===null?'none':n<0?'exp':n<=30?'30':n<=(+p.warn||90)?'warn':'ok';
-  const out=tot===0&&!p.lvl,ordd=ord&&!!p.ordAt,need=ord&&!ordd;
+  const out=tot===0&&!p.lvl,pend=!!p.ordAt&&+p.ordQty>(p.ordGot||0),ordd=!!p.ordAt&&(ord||pend),need=ord&&!ordd;
   return {p,ls,tot,expd,e,n,ord,lvlOrd,off,out,ordd,need,c};
 }
+const pendOrd=p=>+p.ordQty>(p.ordGot||0);
 const clrOrd=pid=>patchP(pid,{ordAt:null,ordQty:null,ordGot:null});
 const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}${+x.p.ordQty>0?' · '+(x.p.ordGot||0)+'/'+x.p.ordQty+' 입고':''}</span>`:'');
 const findP=g=>Object.keys(P).find(k=>P[k].gtin===g);
@@ -681,7 +684,7 @@ function changeLot(lid,delta,type,grp,extra){
   inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
   if(d>0&&P[l.pid]?.ordAt){const p=P[l.pid];
     if(type==='in'){const got=(p.ordGot||0)+d;if(+p.ordQty>0&&got<+p.ordQty)patchP(l.pid,{ordGot:got});else clrOrd(l.pid)}  /* 주문한 만큼 다 들어와야 주문함이 풀려요 */
-    else if(!stat(l.pid).ord)clrOrd(l.pid)}
+    else if(!stat(l.pid).ord&&!pendOrd(p))clrOrd(l.pid)}
   const gid=rid('g');
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{})});
   return gid;
@@ -690,7 +693,7 @@ function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
   if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
-    if(d||sp)inc('lots',g.lid,d,sp);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||!stat(g.pid).ord))clrOrd(g.pid)}
+    if(d||sp)inc('lots',g.lid,d,sp);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||(!stat(g.pid).ord&&!pendOrd(P[g.pid]))))clrOrd(g.pid)}
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
@@ -732,7 +735,7 @@ function render(){
   const q=$('q').value.trim().toLowerCase();
   let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
   if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel):[];
-  if(tab==='order')rows=rows.filter(x=>x.ord).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||String(a.p.name||'').localeCompare(String(b.p.name||'')));
+  if(tab==='order')rows=rows.filter(x=>x.ord||x.ordd).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||String(a.p.name||'').localeCompare(String(b.p.name||'')));
   if(tab==='chk'){
     const cr=rows.filter(x=>x.p.solo&&(!mapSel||x.p.spot===mapSel)).sort((a,b)=>(isDue(b.p)-isDue(a.p))||((a.p.chk||0)-(b.p.chk||0))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
     $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl&&x.p.noOrd!==true?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
@@ -903,7 +906,7 @@ function ask(t,p,acts){$('askT').textContent=t;$('askP').textContent=p;askActs=a
 $('askBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('ask').classList.remove('on');if(b.dataset.a!=='x')askActs[+b.dataset.a][2]()});
 function closeAll(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));$('scanIn').focus()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
-document.querySelectorAll('.sheet:not(#dpS)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeAll()}));
+document.querySelectorAll('.sheet:not(#dpS):not(#oSheet)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeAll()}));
 
 /* ---------- 스캔 처리 ---------- */
 function afterOpen(pid,grp,extra){
@@ -960,7 +963,7 @@ $('list').addEventListener('click',e=>{
 });
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
-  if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt)clrOrd(pid);render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
+  if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt&&!pendOrd(P[pid]))clrOrd(pid);render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
   if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');const nx=p.lvl&&total(pid)>0;patchP(pid,{chk:Date.now(),...(p.lvl?{pct:nx?100:0}:{})});render();toast(`${p.name} −1 (실사 조정)${nx?' · 남은 통 잔량 100%로':''}`,G[g].grp);return}
   if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');patchP(pid,{chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
   patchP(pid,{chk:Date.now()});render();say(`${p.name} 확인 완료`)}
@@ -973,7 +976,7 @@ $('copyBtn').addEventListener('click',async()=>{
 
 
 /* ---------- 주문서(사진) 만들기 ---------- */
-let OR=[],oBlob=null,oText='';
+let OR=[],oBlob=null,oText='',oUrl='';
 const ordDefQty=x=>{const mx=+x.p.max||0;if(mx>0)return Math.max(1,mx-x.tot);return 1};
 function oSub(r){return r.lvl?`잔량 ${r.pct==null?'?':r.pct}%`:`현재 ${r.tot}${r.unit} · 기준 ${r.min}${r.unit}${r.max>0?' · 최대 '+r.max+r.unit:''}`}
 function oDraw(){
@@ -1002,10 +1005,10 @@ $('oRows').addEventListener('change',e=>{const c=e.target.closest('[data-oi]');i
 $('oMake').addEventListener('click',()=>{
   const rows=OR.filter(r=>r.on);if(!rows.length){say('주문할 약을 하나 이상 체크하세요');return}
   const cv=oCanvas(rows);oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
-  cv.toBlob(b=>{oBlob=b;$('oImg').src=URL.createObjectURL(b);$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
+  cv.toBlob(b=>{if(!b){say('사진을 만들지 못했어요. 약을 줄여서 다시 해 보세요');return}oBlob=b;if(oUrl)URL.revokeObjectURL(oUrl);oUrl=URL.createObjectURL(b);$('oImg').src=oUrl;$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
     if($('oMark').checked){rows.forEach(r=>{if(r.pid&&P[r.pid]&&!P[r.pid].ordAt)patchP(r.pid,{ordAt:Date.now(),ordQty:r.q,ordGot:0})});render()}},'image/png')});
 $('oShare').addEventListener('click',async()=>{if(!oBlob)return;const f=new File([oBlob],'주문서_'+ymd(new Date())+'.png',{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:oText});else if(navigator.share)await navigator.share({text:oText});else throw 0}
+  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:oText});else if(navigator.share){await navigator.share({text:oText});say('이 폰은 사진 공유가 안 돼서 글만 보냈어요. 사진은 저장해서 보내세요.')}else throw 0}
   catch(e){if(e&&e.name==='AbortError')return;try{await navigator.clipboard.writeText(oText);say('공유가 안 돼서 글로 복사했어요. 카톡에 붙여넣으세요.')}catch{say('공유가 막혔어요. 사진을 길게 눌러 저장하세요.')}}});
 $('oSave').addEventListener('click',()=>{if(!oBlob)return;const a=document.createElement('a');a.href=$('oImg').src;a.download='주문서_'+ymd(new Date())+'.png';document.body.appendChild(a);a.click();a.remove()});
 $('oTxt').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(oText);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}});
