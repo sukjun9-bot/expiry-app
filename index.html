@@ -102,6 +102,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
  <div class="tools" id="tools">
   <input id="q" type="search" placeholder="약 이름·영어명·위치 검색" aria-label="검색">
   <button id="copyBtn">임박 목록 복사</button>
+  <button id="ordMk" class="pri" hidden>🧾 주문서 만들기</button>
  </div>
  <p class="note" id="store">저장소 연결 중…</p>
  <p class="note" id="qMsg" hidden></p>
@@ -241,6 +242,8 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    <div><label for="pMin">주문 기준 (이 개수 이하면 알림)</label><input id="pMin" type="number" inputmode="numeric" min="0" value="1"></div>
    <div><label for="pWarn">임박 기준(일)</label><input id="pWarn" type="number" inputmode="numeric" min="1" value="90"></div>
   </div>
+  <label for="pMax">최대 보유량 (선택)</label><input id="pMax" type="number" inputmode="numeric" min="0" placeholder="비워 두면 주문서에서 직접 정해요">
+  <p class="sub">여기까지 채우고 싶은 개수예요. 적어 두면 주문서에 "최대 − 현재"가 주문 수량으로 미리 들어가요.</p>
   <label style="display:flex;gap:8px;align-items:center;margin:2px 0 6px;font-weight:500"><input id="pNoOrd" type="checkbox" style="width:auto;min-height:0"> 주문 알림 끄기</label>
   <p class="sub">미개봉(안 뜯은) 새 상자가 이 수 이하가 되면 '주문 필요'로 표시됩니다. 예: 1이면 마지막 한 상자가 남았을 때, 0이면 새 상자가 0개일 때 알림. 만료된 상자는 세지 않아요. 알림이 필요 없는 약은 위 칸을 켜세요.</p>
   <div class="g2">
@@ -289,6 +292,16 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <div id="zPrev" style="margin-top:12px"></div>
   <div class="acts"><button type="button" id="zDel" class="del" hidden>삭제</button><button type="button" data-close>취소</button><button type="submit" class="pri">저장</button></div>
  </form>
+</div>
+
+<div class="sheet" id="oSheet" role="dialog" aria-modal="true" aria-labelledby="oT">
+ <div class="pan"><h2 id="oT">🧾 주문서 만들기</h2><p class="sub">주문할 약과 수량을 확인하세요. − / + 로 고치고, 안 시킬 약은 체크를 풀어요.</p>
+  <div id="oRows"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="oMark" type="checkbox" checked style="width:auto;min-height:0"> 만들면 '주문함'으로 표시</label>
+  <div id="oOut" hidden><img id="oImg" alt="주문서" style="width:100%;border:1px solid var(--line);border-radius:8px;margin-top:10px"><p class="sub" style="margin-top:6px">사진을 길게 눌러 저장하거나 아래 버튼으로 카톡에 보내세요.</p>
+   <div class="acts col"><button id="oShare" class="pri">📤 카톡 등으로 보내기</button><button id="oSave">🖼 사진 저장</button><button id="oTxt">글로 복사</button></div></div>
+  <div class="acts"><button id="oCancel" type="button">닫기</button><button id="oMake" class="pri" type="button">사진으로 만들기</button></div>
+ </div>
 </div>
 
 <div class="sheet" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -697,7 +710,7 @@ function render(){
   all.forEach(x=>{if(x.need)cnt.ord++;if(x.c==='exp')cnt.exp++;if(x.n!==null&&x.n>=0&&x.n<=30)cnt['30']++;if(x.c==='warn'||x.c==='30')cnt.warn++});
   $('nOrd').textContent=cnt.ord;$('nExp').textContent=cnt.exp;$('n30').textContent=cnt['30'];$('n90').textContent=cnt.warn;
   const nDue=all.filter(x=>isDue(x.p)).length;$('tabChk').textContent=nDue?`정기 확인 (${nDue})`:'정기 확인';
-  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk';
+  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk';$('ordMk').hidden=tab!=='order';
   $('mapBox').hidden=tab!=='map'&&tab!=='chk';
   $('copyBtn').textContent=tab==='order'?'주문 목록 복사':'임박 목록 복사';
   const locs=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))];
@@ -756,7 +769,7 @@ function openP(pid,code){
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
-  $('pMin').value=p.min??1;$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
+  $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   renderLots();
@@ -826,7 +839,7 @@ $('pf').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('pName').value.trim();if(!name)return;
   const base=editPid?P[editPid]:{gtin:pendCode?pendCode.gtin:'',created:Date.now()};
-  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot};
+  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,max:Math.max(0,+$('pMax').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot};
   if(!editPid){
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
     if(qty>0&&!exp){$('pHint').textContent='유통기한을 선택하세요(재고가 없으면 상자 수 0)';dpOpen('pExp','pHint');return}
@@ -954,6 +967,44 @@ $('copyBtn').addEventListener('click',async()=>{
   else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}상자${locOf(x.p)?' / '+locOf(x.p):''}${stoOf(x.p)?' / 보관: '+stoOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
   try{await navigator.clipboard.writeText(txt);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}
 });
+
+
+/* ---------- 주문서(사진) 만들기 ---------- */
+let OR=[],oBlob=null,oText='';
+const ordDefQty=x=>{const mx=+x.p.max||0;if(mx>0)return Math.max(1,mx-x.tot);return 1};
+function oDraw(){
+  $('oRows').innerHTML=OR.length?OR.map((r,i)=>`<div class="ck" style="align-items:center"><label style="display:flex;gap:8px;align-items:center;flex:1;margin:0;min-width:0"><input type="checkbox" data-oi="${i}" ${r.on?'checked':''} style="width:auto;min-height:0"><span style="overflow-wrap:anywhere"><b>${esc(r.name)}</b><br><small style="color:var(--mut)">${esc(r.info)}</small></span></label><div class="st"><button type="button" data-od="${i}" data-v="-1" aria-label="줄이기">−</button><b>${r.q}${esc(r.unit)}</b><button type="button" data-od="${i}" data-v="1" aria-label="늘리기">+</button></div></div>`).join(''):'<p class="sub">주문이 필요한 약이 없어요.</p>'}
+function openOrder(){
+  OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:un(x.p),q:ordDefQty(x),on:true,
+    info:x.p.lvl&&x.p.pct!=null?`잔량 ${x.p.pct}%`:`현재 ${x.tot}${un(x.p)} · 기준 ${+x.p.min||0}${un(x.p)}${+x.p.max>0?' · 최대 '+x.p.max:''}`}));
+  oBlob=null;$('oOut').hidden=true;$('oMake').hidden=false;oDraw();$('oSheet').classList.add('on')}
+function oCanvas(rows){
+  const W=900,H0=150,RH=76,F='"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif',dt=new Date();
+  const c=document.createElement('canvas');c.width=W;c.height=H0+RH*rows.length+70;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,c.height);
+  g.fillStyle='#1d2bd8';g.fillRect(0,0,W,110);
+  g.fillStyle='#fff';g.font='bold 44px '+F;g.textBaseline='middle';g.fillText('약품 주문 요청',36,56);
+  g.font='28px '+F;g.textAlign='right';g.fillText(ymd(dt),W-36,56);g.textAlign='left';
+  g.fillStyle='#646b78';g.font='bold 26px '+F;g.fillText('약 이름',36,132);g.textAlign='right';g.fillText('주문 수량',W-36,132);g.textAlign='left';
+  rows.forEach((r,i)=>{const y=H0+i*RH;g.fillStyle=i%2?'#fff':'#f4f5f8';g.fillRect(0,y,W,RH);
+    g.fillStyle='#14110f';g.font='bold 32px '+F;let nm=r.name;while(g.measureText(nm).width>560&&nm.length>3)nm=nm.slice(0,-1);if(nm!==r.name)nm+='…';g.fillText(nm,36,y+RH/2);
+    g.textAlign='right';g.fillStyle='#d4202c';g.font='bold 38px '+F;g.fillText(r.q+' '+r.unit,W-36,y+RH/2);g.textAlign='left'});
+  g.fillStyle='#646b78';g.font='24px '+F;g.fillText(`총 ${rows.length}품목`,36,H0+RH*rows.length+36);
+  return c}
+$('ordMk').addEventListener('click',openOrder);
+$('oCancel').addEventListener('click',closeAll);
+$('oRows').addEventListener('click',e=>{const d=e.target.closest('[data-od]');if(d){const r=OR[+d.dataset.od];r.q=Math.max(1,r.q+(+d.dataset.v));oDraw();return}});
+$('oRows').addEventListener('change',e=>{const c=e.target.closest('[data-oi]');if(c)OR[+c.dataset.oi].on=c.checked});
+$('oMake').addEventListener('click',()=>{
+  const rows=OR.filter(r=>r.on);if(!rows.length){say('주문할 약을 하나 이상 체크하세요');return}
+  const cv=oCanvas(rows);oText=`[약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
+  cv.toBlob(b=>{oBlob=b;$('oImg').src=URL.createObjectURL(b);$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
+    if($('oMark').checked){rows.forEach(r=>{if(r.pid&&P[r.pid]&&!P[r.pid].ordAt)patchP(r.pid,{ordAt:Date.now()})});render()}},'image/png')});
+$('oShare').addEventListener('click',async()=>{if(!oBlob)return;const f=new File([oBlob],'주문서_'+ymd(new Date())+'.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:oText});else if(navigator.share)await navigator.share({text:oText});else throw 0}
+  catch(e){if(e&&e.name==='AbortError')return;try{await navigator.clipboard.writeText(oText);say('공유가 안 돼서 글로 복사했어요. 카톡에 붙여넣으세요.')}catch{say('공유가 막혔어요. 사진을 길게 눌러 저장하세요.')}}});
+$('oSave').addEventListener('click',()=>{if(!oBlob)return;const a=document.createElement('a');a.href=$('oImg').src;a.download='주문서_'+ymd(new Date())+'.png';document.body.appendChild(a);a.click();a.remove()});
+$('oTxt').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(oText);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}});
 
 /* ---------- 상자 사진 → Claude가 이름·기한 읽기 ---------- */
 let sample=null,aiFor='p';
