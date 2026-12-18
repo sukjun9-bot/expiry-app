@@ -979,13 +979,14 @@ function openOrder(){
   OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:un(x.p),q:ordDefQty(x),on:true,tot:x.tot,min:+x.p.min||0,max:+x.p.max||0,lvl:!!x.p.lvl,pct:x.p.pct}));
   oBlob=null;$('oOut').hidden=true;$('oMake').hidden=false;oDraw();$('oSheet').classList.add('on')}
 function oCanvas(rows){
-  const W=900,H0=150,RH=76,F='"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif',dt=new Date();
+  const W=900,H0=190,RH=76,F='"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif',dt=new Date();
   const c=document.createElement('canvas');c.width=W;c.height=H0+RH*rows.length+70;const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,W,c.height);
-  g.fillStyle='#1d2bd8';g.fillRect(0,0,W,110);
-  g.fillStyle='#fff';g.font='bold 44px '+F;g.textBaseline='middle';g.fillText('약품 주문 요청',36,56);
-  g.font='28px '+F;g.textAlign='right';g.fillText(ymd(dt),W-36,56);g.textAlign='left';
-  g.fillStyle='#646b78';g.font='bold 26px '+F;g.fillText('약 이름',36,132);g.textAlign='right';g.fillText('주문 수량',W-36,132);g.textAlign='left';
+  g.fillStyle='#1d2bd8';g.fillRect(0,0,W,150);
+  g.fillStyle='#fff';g.textBaseline='middle';g.font='28px '+F;g.fillText('송파바로동물병원',36,38);
+  g.font='bold 48px '+F;g.fillText('약품 주문 요청',36,96);
+  g.font='28px '+F;g.textAlign='right';g.fillText(ymd(dt),W-36,96);g.textAlign='left';
+  g.fillStyle='#646b78';g.font='bold 26px '+F;g.fillText('약 이름',36,172);g.textAlign='right';g.fillText('주문 수량',W-36,172);g.textAlign='left';
   rows.forEach((r,i)=>{const y=H0+i*RH;g.fillStyle=i%2?'#fff':'#f4f5f8';g.fillRect(0,y,W,RH);
     g.fillStyle='#14110f';g.font='bold 32px '+F;let nm=r.name;while(g.measureText(nm).width>560&&nm.length>3)nm=nm.slice(0,-1);if(nm!==r.name)nm+='…';g.fillText(nm,36,y+RH/2);
     g.textAlign='right';g.fillStyle='#d4202c';g.font='bold 38px '+F;g.fillText(r.q+' '+r.unit,W-36,y+RH/2);g.textAlign='left'});
@@ -997,7 +998,7 @@ $('oRows').addEventListener('click',e=>{const d=e.target.closest('[data-od]');if
 $('oRows').addEventListener('change',e=>{const c=e.target.closest('[data-oi]');if(c)OR[+c.dataset.oi].on=c.checked});
 $('oMake').addEventListener('click',()=>{
   const rows=OR.filter(r=>r.on);if(!rows.length){say('주문할 약을 하나 이상 체크하세요');return}
-  const cv=oCanvas(rows);oText=`[약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
+  const cv=oCanvas(rows);oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
   cv.toBlob(b=>{oBlob=b;$('oImg').src=URL.createObjectURL(b);$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
     if($('oMark').checked){rows.forEach(r=>{if(r.pid&&P[r.pid]&&!P[r.pid].ordAt)patchP(r.pid,{ordAt:Date.now()})});render()}},'image/png')});
 $('oShare').addEventListener('click',async()=>{if(!oBlob)return;const f=new File([oBlob],'주문서_'+ymd(new Date())+'.png',{type:'image/png'});
