@@ -615,7 +615,8 @@ function stat(pid){
   const out=tot===0&&!p.lvl,ordd=ord&&!!p.ordAt,need=ord&&!ordd;
   return {p,ls,tot,expd,e,n,ord,lvlOrd,off,out,ordd,need,c};
 }
-const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}</span>`:'');
+const clrOrd=pid=>patchP(pid,{ordAt:null,ordQty:null,ordGot:null});
+const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}${+x.p.ordQty>0?' · '+(x.p.ordGot||0)+'/'+x.p.ordQty+' 입고':''}</span>`:'');
 const findP=g=>Object.keys(P).find(k=>P[k].gtin===g);
 /* ---------- 약장 지도 (사진 기준 배치) ---------- */
 const ZONES=[];
@@ -678,7 +679,9 @@ function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
   const cur=l.qty||0,from=Math.max(0,cur),to=Math.max(0,from+delta),d=to-cur;
   inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
-  if(d>0&&P[l.pid]?.ordAt&&(type==='in'||!stat(l.pid).ord))patchP(l.pid,{ordAt:null});
+  if(d>0&&P[l.pid]?.ordAt){const p=P[l.pid];
+    if(type==='in'){const got=(p.ordGot||0)+d;if(+p.ordQty>0&&got<+p.ordQty)patchP(l.pid,{ordGot:got});else clrOrd(l.pid)}  /* 주문한 만큼 다 들어와야 주문함이 풀려요 */
+    else if(!stat(l.pid).ord)clrOrd(l.pid)}
   const gid=rid('g');
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{})});
   return gid;
@@ -687,7 +690,7 @@ function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
   if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
-    if(d||sp)inc('lots',g.lid,d,sp);if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||!stat(g.pid).ord))patchP(g.pid,{ordAt:null})}
+    if(d||sp)inc('lots',g.lid,d,sp);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||!stat(g.pid).ord))clrOrd(g.pid)}
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
@@ -952,12 +955,12 @@ $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return ope
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
-  const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;if(p.ordAt){patchP(o.dataset.ordq,{ordAt:null});say(`${p.name} 주문함 표시를 지웠어요`)}else{patchP(o.dataset.ordq,{ordAt:Date.now()});say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}render();return}
+  const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;if(p.ordAt){clrOrd(o.dataset.ordq);say(`${p.name} 주문함 표시를 지웠어요`)}else{patchP(o.dataset.ordq,{ordAt:Date.now()});say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}render();return}
   const b=e.target.closest('.it');if(b)openP(b.dataset.pid,null);
 });
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
-  if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt)patchP(pid,{ordAt:null});render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
+  if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt)clrOrd(pid);render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
   if(a==='m'){if(!ls.length){say('빼 줄 재고가 없어요');return}const g=changeLot(ls[0].id,-1,'adj');const nx=p.lvl&&total(pid)>0;patchP(pid,{chk:Date.now(),...(p.lvl?{pct:nx?100:0}:{})});render();toast(`${p.name} −1 (실사 조정)${nx?' · 남은 통 잔량 100%로':''}`,G[g].grp);return}
   if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');patchP(pid,{chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
   patchP(pid,{chk:Date.now()});render();say(`${p.name} 확인 완료`)}
@@ -1000,7 +1003,7 @@ $('oMake').addEventListener('click',()=>{
   const rows=OR.filter(r=>r.on);if(!rows.length){say('주문할 약을 하나 이상 체크하세요');return}
   const cv=oCanvas(rows);oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
   cv.toBlob(b=>{oBlob=b;$('oImg').src=URL.createObjectURL(b);$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
-    if($('oMark').checked){rows.forEach(r=>{if(r.pid&&P[r.pid]&&!P[r.pid].ordAt)patchP(r.pid,{ordAt:Date.now()})});render()}},'image/png')});
+    if($('oMark').checked){rows.forEach(r=>{if(r.pid&&P[r.pid]&&!P[r.pid].ordAt)patchP(r.pid,{ordAt:Date.now(),ordQty:r.q,ordGot:0})});render()}},'image/png')});
 $('oShare').addEventListener('click',async()=>{if(!oBlob)return;const f=new File([oBlob],'주문서_'+ymd(new Date())+'.png',{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:oText});else if(navigator.share)await navigator.share({text:oText});else throw 0}
   catch(e){if(e&&e.name==='AbortError')return;try{await navigator.clipboard.writeText(oText);say('공유가 안 돼서 글로 복사했어요. 카톡에 붙여넣으세요.')}catch{say('공유가 막혔어요. 사진을 길게 눌러 저장하세요.')}}});
