@@ -297,9 +297,9 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
 <div class="sheet" id="oSheet" role="dialog" aria-modal="true" aria-labelledby="oT">
  <div class="pan"><h2 id="oT">🧾 주문서 만들기</h2><p class="sub">주문할 약과 수량을 확인하세요. − / + 로 고치고, 안 시킬 약은 체크를 풀어요.</p>
   <div id="oRows"></div>
-  <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="oMark" type="checkbox" checked style="width:auto;min-height:0"> 보내거나 저장할 때 '주문함'으로 표시</label>
-  <div id="oOut" hidden><img id="oImg" alt="주문서" style="width:100%;border:1px solid var(--line);border-radius:8px;margin-top:10px"><p class="sub" style="margin-top:6px">사진을 길게 눌러 저장하거나 아래 버튼으로 카톡에 보내세요.</p>
-   <div class="acts col"><button id="oShare" class="pri">📤 카톡 등으로 보내기</button><button id="oSave">🖼 사진 저장</button><button id="oTxt">글로 복사</button><button id="oDone">✅ 주문했어요 (주문함으로 표시)</button></div>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="oMark" type="checkbox" checked style="width:auto;min-height:0"> 저장하거나 복사할 때 '주문함'으로 표시</label>
+  <div id="oOut" hidden><img id="oImg" alt="주문서" style="width:100%;border:1px solid var(--line);border-radius:8px;margin-top:10px"><p class="sub" style="margin-top:6px">저장한 사진을 카톡에서 사진으로 보내세요. 저장이 안 되면 사진을 길게 눌러 저장하세요.</p>
+   <div class="acts col"><button id="oSave" class="pri">🖼 사진 저장</button><button id="oTxt">글로 복사</button><button id="oDone">✅ 주문했어요 (주문함으로 표시)</button></div>
    <p id="oStat" class="sub" style="margin-top:10px;color:var(--acc);font-weight:700" hidden></p></div>
   <div class="acts"><button id="oCancel" type="button">닫기</button><button id="oMake" class="pri" type="button">사진으로 만들기</button></div>
  </div>
@@ -1014,9 +1014,6 @@ $('oMake').addEventListener('click',()=>{
   const cv=oCanvas(rows);oRowsMade=rows.map(r=>({pid:r.pid,q:r.q}));oMarked=[];$('oStat').hidden=true;oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
   cv.toBlob(b=>{if(!b){say('사진을 만들지 못했어요. 약을 줄여서 다시 해 보세요');return}oBlob=b;if(oUrl)URL.revokeObjectURL(oUrl);oUrl=URL.createObjectURL(b);$('oImg').src=oUrl;$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
     },'image/png')});
-$('oShare').addEventListener('click',async()=>{if(!oBlob)return;oMarkNow();const f=new File([oBlob],'주문서_'+ymd(new Date())+'.png',{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:oText});else if(navigator.share){await navigator.share({text:oText});say('이 폰은 사진 공유가 안 돼서 글만 보냈어요. 사진은 저장해서 보내세요.')}else throw 0}
-  catch(e){if(e&&e.name==='AbortError')return;try{await navigator.clipboard.writeText(oText);say('공유가 안 돼서 글로 복사했어요. 카톡에 붙여넣으세요.')}catch{say('공유가 막혔어요. 사진을 길게 눌러 저장하세요.')}}});
 $('oSave').addEventListener('click',()=>{if(!oBlob)return;oMarkNow();const a=document.createElement('a');a.href=$('oImg').src;a.download='주문서_'+ymd(new Date())+'.png';document.body.appendChild(a);a.click();a.remove()});
 $('oTxt').addEventListener('click',async()=>{oMarkNow();try{await navigator.clipboard.writeText(oText);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}});
 
