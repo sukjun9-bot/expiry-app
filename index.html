@@ -897,7 +897,9 @@ $('iExp').addEventListener('input',()=>hint('iExp','iHint'));
 $('inf').addEventListener('submit',e=>{
   e.preventDefault();const exp=parseExp($('iExp').value);if(!exp){$('iHint').textContent='유통기한을 선택하세요';dpOpen('iExp','iHint');return}
   const n=Math.max(1,+$('iQty').value||1);const lid=findOrMakeLot(inPid,exp,$('iLot').value.trim());
-  const g=changeLot(lid,n,'in');closeAll();render();toast(`${P[inPid].name} 입고 +${n} · ${short(exp)} (미개봉 ${total(inPid)})${inGuide(P[inPid])}`,G[g].grp);
+  const sn=inCode?.serial||'';
+  if(hasSn(inPid,sn)){closeAll();dupAlert(P[inPid].name);return}
+  const g=changeLot(lid,n,'in',null,sn?{serials:[...(L[lid].serials||[]),sn].slice(-300),sn}:undefined);closeAll();render();toast(`${P[inPid].name} 입고 +${n} · ${short(exp)} (미개봉 ${total(inPid)})${inGuide(P[inPid])}`,G[g].grp);
 });
 
 /* ---------- 약장 추가·수정 ---------- */
@@ -916,10 +918,17 @@ $('zDel').addEventListener('click',()=>{const id=zEdit,z=Z[id],pre=`Z:${id}-`,ps
 
 /* ---------- 확인 창 ---------- */
 let askActs=[];
-function ask(t,p,acts){$('askT').textContent=t;$('askP').textContent=p;askActs=acts;
-  $('askBtns').innerHTML=acts.map(([l,c],i)=>`<button data-a="${i}" class="${c||''}">${esc(l)}</button>`).join('')+'<button data-a="x">취소</button>';
+function ask(t,p,acts,nc){$('askT').textContent=t;$('askP').textContent=p;askActs=acts;
+  $('askBtns').innerHTML=acts.map(([l,c],i)=>`<button data-a="${i}" class="${c||''}">${esc(l)}</button>`).join('')+(nc?'':'<button data-a="x">취소</button>');
   $('ask').classList.add('on');$('askBtns').firstElementChild.focus()}
 $('askBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('ask').classList.remove('on');if(b.dataset.a!=='x')askActs[+b.dataset.a][2]()});
+/* 중복 경고: 진동 + 삐삐 소리 + 닫아야 하는 경고창 */
+function alarmFx(){
+  try{navigator.vibrate&&navigator.vibrate([250,120,250,120,250])}catch{}
+  try{const A=new(window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain();o.type='square';o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(A.destination);o.start();setTimeout(()=>{o.frequency.value=660},180);setTimeout(()=>{try{o.stop();A.close()}catch{}},420)}catch{}
+}
+function dupAlert(name){alarmFx();ask('⚠ 이미 입고한 같은 상자예요',`${name} — 이 상자는 이미 등록되어 있어서 추가하지 않았어요.`,[['확인','pri',()=>{}]],1)}
+const hasSn=(pid,sn)=>!!sn&&Object.values(L).some(l=>l.pid===pid&&(l.serials||[]).includes(sn));
 function closeAll(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));$('scanIn').focus()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
 document.querySelectorAll('.sheet:not(#dpS):not(#oSheet)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeAll()}));
@@ -933,9 +942,9 @@ function afterOpen(pid,grp,extra){
 function doIn(code){
   const pid=findP(code.gtin);
   if(!pid){say('처음 등록하는 약이에요. 이름을 확인하고 관리 방식을 정해 주세요.');openP(null,code);return}
+  if(hasSn(pid,code.serial)){dupAlert(P[pid].name);return}
   if(!code.exp||(P[pid].solo&&!P[pid].lvl)){openIn(pid,code);return}
   const lid=findOrMakeLot(pid,code.exp,code.lot);
-  if(code.serial&&(L[lid].serials||[]).includes(code.serial)){say(`${P[pid].name}: 이미 입고한 같은 상자입니다`);return}
   const g=changeLot(lid,1,'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300),sn:code.serial||''});
   toast(`${P[pid].name} 입고 +1 · ${short(code.exp)} (미개봉 ${total(pid)})${inGuide(P[pid])}`,G[g].grp);render();
 }
@@ -958,9 +967,13 @@ function doOpen(code){
     ['이미 없어요 (기록 정리 후 이거 개봉)','',()=>{const grp=rid('x');earlier.forEach(l=>changeLot(l.id,-l.qty,'adj',grp));openMine(grp);afterOpen(pid,grp,`(${short(e0.exp)} 재고 0으로 정리)`)}]
   ]);
 }
+let lastRaw={r:'',t:0};
 function handleRaw(raw){
   const c=readCode(raw);$('scanIn').value='';if(!c)return;
   if(document.querySelector('.sheet.on'))return;
+  /* 일련번호 없는 바코드는 상자를 구분할 수 없으니, 바로 이어서 또 찍으면 한 번 물어봐요 */
+  if(mode==='in'&&!c.serial){const k=String(raw).trim(),now=Date.now(),same=lastRaw.r===k&&now-lastRaw.t<8000;lastRaw={r:k,t:now};
+    if(same){const pid=findP(c.gtin);alarmFx();ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 약'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[['다른 상자예요 (추가)','pri',()=>doIn(c)]]);return}}
   mode==='in'?doIn(c):doOpen(c);
 }
 $('scanForm').addEventListener('submit',e=>{e.preventDefault();handleRaw($('scanIn').value)});
