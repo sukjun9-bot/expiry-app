@@ -152,6 +152,8 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .cell:disabled{background:#1d1f24;color:#777;cursor:default}
 .cell.s-exp{box-shadow:inset 0 -5px 0 var(--red)}.cell.s-30{box-shadow:inset 0 -5px 0 var(--org)}.cell.s-warn{box-shadow:inset 0 -5px 0 var(--yel)}
 .cell.on{border-color:#ffd43b;background:var(--acc);color:#fff}
+.cell.on2{border-color:#ffd43b;background:#2f9e44;color:#fff}.zC .cell.on2{background:#2f9e44;color:#fff}
+.czm .zw{margin:0}.zM .cell{min-height:44px;font-size:13px}#pTgt{margin:4px 0 8px}#pTgt [data-tgt=sto][aria-pressed=true]{border-color:#2f9e44;color:#2f9e44}
 .czs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .zC{background:light-dark(#e6e8ec,#262a34)}.zC .cell{background:light-dark(#fff,#3a3f4a);color:var(--ink)}
 .zC .cell.on{background:var(--acc);color:#fff}
@@ -248,13 +250,17 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <p class="sub">미개봉(안 뜯은) 새 상자가 이 수 이하가 되면 '주문 필요'로 표시됩니다. 예: 1이면 마지막 한 상자가 남았을 때, 0이면 새 상자가 0개일 때 알림. 만료된 상자는 세지 않아요. 알림이 필요 없는 약은 위 칸을 켜세요.</p>
   <div class="g2">
    <div><label for="pOpenD">개봉 후 사용기한(일)</label><input id="pOpenD" type="number" inputmode="numeric" min="0" placeholder="예: 28"></div>
-   <div><label for="pLoc">쓰는 곳 기타 위치(지도에 없을 때)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"></div>
+   <div><label for="pLoc">쓰는 곳 기타 위치(지도에 없을 때만 글로)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"></div>
   </div>
-  <label for="pSto">새 상자 보관 위치 (쓰는 곳과 다를 때)</label><input id="pSto" list="locs" placeholder="예: 3번 창고">
-  <p class="sub">위 지도에서 고른 칸이 '쓰는 곳'(개봉한 약 자리)이에요. 안 뜯은 새 상자를 다른 곳에 두면 여기에 적으세요. 입고·개봉을 찍을 때 어디에 둘지 알려 줘요.</p>
+  <label for="pSto">새 상자 보관 기타 위치(지도에 없을 때만 글로)</label><input id="pSto" list="locs" placeholder="예: 3번 창고">
+  <p class="sub">쓰는 곳과 새 상자 보관 위치는 아래 지도에서 칸을 눌러 고르세요. 지도에 없는 장소만 여기에 적으면 돼요. 지도에서 칸을 고르면 여기 글은 쓰이지 않아요.</p>
   <datalist id="locs"></datalist>
   </details>
-  <label>보관 위치 <span class="sub" id="spotLab"></span></label>
+  <label>위치 고르기 <span class="sub">— 먼저 아래에서 '쓰는 곳'이나 '새 상자 보관'을 누르고, 지도에서 칸을 누르세요</span></label>
+  <div class="radio" id="pTgt">
+   <button type="button" data-tgt="use" aria-pressed="true">쓰는 곳 (개봉한 약 자리)<small id="useLab"></small></button>
+   <button type="button" data-tgt="sto" aria-pressed="false">새 상자 보관<small id="stoLab"></small></button>
+  </div>
   <div id="pMap"></div>
   <div class="sec" id="pLots"></div>
   <div class="acts">
@@ -289,6 +295,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <label for="zName">이름</label><input id="zName" required placeholder="예: 입원실 약장, 약품 냉장고">
   <div class="g2"><div><label for="zRows">단 수 (위→아래)</label><input id="zRows" type="number" inputmode="numeric" min="1" max="12" value="3"></div>
   <div><label for="zCols">칸 수 (왼→오른쪽)</label><input id="zCols" type="number" inputmode="numeric" min="1" max="8" value="1"></div></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;font-weight:500"><input id="zMid" type="checkbox" style="width:auto;min-height:0"> 벽 선반과 하부장 사이에 놓기</label>
   <div id="zPrev" style="margin-top:12px"></div>
   <div class="acts"><button type="button" id="zDel" class="del" hidden>삭제</button><button type="button" data-close>취소</button><button type="submit" class="pri">저장</button></div>
  </form>
@@ -634,7 +641,8 @@ const ZONES=[];
   const T={id:'T',name:'투명 약장',cells:[{id:'T-1',c:1,r:1,s:'위칸',l:'투명 약장 위칸'},{id:'T-2',c:1,r:2,s:'가운데칸',l:'투명 약장 가운데칸'},{id:'T-3',c:1,r:3,s:'아래칸',l:'투명 약장 아래칸'}]};
   const L={id:'L',name:'왼쪽 위 장',cells:[{id:'L-1',c:1,r:1,s:'한 칸',l:'왼쪽 위 장'}]};
   const F={id:'F',name:'냉장고',cells:[{id:'F-1',c:1,r:1,s:'냉장',l:'냉장고 냉장'},{id:'F-2',c:1,r:2,s:'냉동',l:'냉장고 냉동'}]};
-  ZONES.push(W,B,T,L,F);
+  const M={id:'M',name:'5×4 서랍장',cells:[{id:'M-1',c:1,r:1,s:'5×4 서랍장',l:'5×4 서랍장'}]};
+  ZONES.push(W,B,T,L,F,M);
 }
 const SPOT={};
 /* 앱에서 추가한 약장: zones/{id} = {name, rows, cols, order} */
@@ -646,21 +654,22 @@ function czCells(z){const R=Math.min(12,Math.max(1,+z.rows||1)),C=Math.min(8,Mat
 function rebuildSpots(){for(const k in SPOT)delete SPOT[k];ZONES.forEach(z=>z.cells.forEach(c=>SPOT[c.id]=c));czList().forEach(z=>czCells(z).forEach(c=>SPOT[c.id]=c))}
 rebuildSpots();
 const locOf=p=>p.spot&&SPOT[p.spot]?SPOT[p.spot].l:(p.loc||'');
-/* 쓰는 곳(약장 칸·기타 위치) / 새 상자 보관 위치(stoLoc) — 위치가 둘일 때만 이름표를 붙여요 */
-const stoOf=p=>{const s=(p.stoLoc||'').trim();return s&&s!==locOf(p)?s:''};
+/* 쓰는 곳(약장 칸·기타 위치) / 새 상자 보관 위치(지도 칸 stoSpot, 없으면 기타 글 stoLoc) — 위치가 둘일 때만 이름표를 붙여요 */
+const stoOf=p=>{const s=(p.stoSpot&&SPOT[p.stoSpot]?SPOT[p.stoSpot].l:(p.stoLoc||'')).trim();return s&&s!==locOf(p)?s:''};
 const locLine=p=>{const l=locOf(p),s=stoOf(p);return s?(l?' · 쓰는 곳: '+esc(l):'')+' · 보관: '+esc(s):(l?' · '+esc(l):'')};
 const inGuide=p=>stoOf(p)?' · 새 상자는 '+stoOf(p)+'에 두세요':'';
 const openGuide=p=>{const l=locOf(p),s=stoOf(p);return s&&l?' · '+s+'에서 꺼내 '+l+'에 두세요':l?' · '+l+'에 두세요':s?' · '+s+'에서 꺼내 쓰세요':''};
-function mapHTML(sel,info,edit){
+function mapHTML(sel,info,edit,sel2){
   const cell=c=>{const i=info?.[c.id];const st=(i?.w&&i.w!=='ok'?' s-'+i.w:'')+(c.top?' top':'');
-    return `<button type="button" class="cell${c.id===sel?' on':''}${st}" data-spot="${c.id}" style="grid-column:${c.c}/span 1;grid-row:${c.r}/span ${c.rs||1}" aria-label="${esc(c.l)}" ${c.off?'disabled':''}>${c.off?(c.offT||'모니터'):esc(c.s)}${i?.n?`<b>${i.n}</b>`:''}</button>`};
+    return `<button type="button" class="cell${c.id===sel?' on':''}${sel2&&c.id===sel2&&c.id!==sel?' on2':''}${st}" data-spot="${c.id}" style="grid-column:${c.c}/span 1;grid-row:${c.r}/span ${c.rs||1}" aria-label="${esc(c.l)}" ${c.off?'disabled':''}>${c.off?(c.offT||'모니터'):esc(c.s)}${i?.n?`<b>${i.n}</b>`:''}</button>`};
   const zone=(z,cls)=>`<div class="zw ${cls}w"><h4>${esc(z.name)}</h4><div class="zn ${cls}">${z.cells.map(cell).join('')}</div></div>`;
-  const [W,B,T,L,F]=ZONES;
+  const [W,B,T,L,F,M]=ZONES;
   rebuildSpots();
-  const cz=czList().map(z=>`<div class="zw"><h4>${esc(z.name)}${edit?` <button type="button" class="zed" data-zedit="${esc(z.id)}">수정</button>`:''}</h4><div class="zn zC" style="grid-template-columns:repeat(${Math.min(8,Math.max(1,+z.cols||1))},minmax(0,1fr))">${czCells(z).map(cell).join('')}</div></div>`).join('');
-  return `<div class="room"><div class="rl">${zone(L,'zL')}<div>${zone(T,'zT')}<p class="sub" style="margin:2px 0 0;font-size:11px">왼쪽 아래</p></div></div><div>${zone(W,'zW')}<div class="ctr"></div>${zone(B,'zB')}</div><div class="rr">${zone(F,'zF')}</div></div>${cz?`<div class="czs">${cz}</div>`:''}${edit?'<button type="button" id="zAdd" class="ai">+ 약장·보관 장소 추가</button>':''}`;
+  const czh=z=>`<div class="zw"><h4>${esc(z.name)}${edit?` <button type="button" class="zed" data-zedit="${esc(z.id)}">수정</button>`:''}</h4><div class="zn zC" style="grid-template-columns:repeat(${Math.min(8,Math.max(1,+z.cols||1))},minmax(0,1fr))">${czCells(z).map(cell).join('')}</div></div>`;
+  const mid=czList().filter(z=>z.mid).map(czh).join(''),cz=czList().filter(z=>!z.mid).map(czh).join('');
+  return `<div class="room"><div class="rl">${zone(L,'zL')}<div>${zone(T,'zT')}<p class="sub" style="margin:2px 0 0;font-size:11px">왼쪽 아래</p></div></div><div>${zone(W,'zW')}<div class="ctr"></div>${zone(M,'zM')}<div class="ctr"></div>${mid?`<div class="czm">${mid}</div><div class="ctr"></div>`:''}${zone(B,'zB')}</div><div class="rr">${zone(F,'zF')}</div></div>${cz?`<div class="czs">${cz}</div>`:''}${edit?'<button type="button" id="zAdd" class="ai">+ 약장·보관 장소 추가</button>':''}`;
 }
-let mapSel='',pSpot='',editSnap=null;
+let mapSel='',pSpot='',pStoSpot='',pTgt='use',editSnap=null;
 /* 표준코드 목록(심평원 약가마스터 2026-11-30) 조회: 바코드 끝자리로 나눈 100개 파일 중 하나만 받아옴 */
 const SH={};
 function to13(g){
@@ -734,7 +743,7 @@ function render(){
     $('mapBox').innerHTML=`<p class="maph">${mapSel?esc(SPOT[mapSel]?.l||''):'칸을 누르면 들어 있는 약이 보여요'}</p>`+mapHTML(mapSel,info,true);
   }
   const q=$('q').value.trim().toLowerCase();
-  let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
+  let rows=all.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),stoOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
   if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel):[];
   if(tab==='order')rows=rows.filter(x=>x.ord||x.ordd).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||String(a.p.name||'').localeCompare(String(b.p.name||'')));
   if(tab==='chk'){
@@ -776,7 +785,7 @@ function openP(pid,code){
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
-  $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';drawPMap();
+  $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   renderLots();
@@ -806,8 +815,14 @@ $('sug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.pid){const pid=b.dataset.pid;closeAll();openIn(pid,null);return}
   $('pName').value=b.dataset.ko;if(b.dataset.en&&!$('pAlias').value)$('pAlias').value=b.dataset.en;
   if(!$('pFirst').hidden&&!$('pExp').value)dpOpen('pExp','pHint')});
-function drawPMap(){$('pMap').innerHTML=mapHTML(pSpot);$('spotLab').textContent=pSpot&&SPOT[pSpot]?'· '+SPOT[pSpot].l:'· 그림에서 칸을 누르세요'}
-$('pMap').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(!b)return;pSpot=pSpot===b.dataset.spot?'':b.dataset.spot;drawPMap()});
+function drawPMap(){$('pMap').innerHTML=mapHTML(pSpot,null,false,pStoSpot);
+  const u=pSpot&&SPOT[pSpot]?SPOT[pSpot].l:'',s=pStoSpot&&SPOT[pStoSpot]&&pStoSpot!==pSpot?SPOT[pStoSpot].l:'';
+  $('useLab').textContent=u||'칸을 누르세요';$('stoLab').textContent=s||'쓰는 곳과 같음';
+  document.querySelectorAll('#pTgt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tgt===pTgt))}
+$('pTgt').addEventListener('click',e=>{const b=e.target.closest('[data-tgt]');if(!b)return;pTgt=b.dataset.tgt;drawPMap()});
+$('pMap').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(!b)return;const id=b.dataset.spot;
+  if(pTgt==='sto')pStoSpot=(pStoSpot===id||pSpot===id)?'':id;else pSpot=pSpot===id?'':id;
+  drawPMap()});
 function renderLots(){
   const el=$('pLots');if(!editPid){el.hidden=true;return}
   el.hidden=false;const ls=lotsOf(editPid);
@@ -846,7 +861,7 @@ $('pf').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('pName').value.trim();if(!name)return;
   const base=editPid?P[editPid]:{gtin:pendCode?pendCode.gtin:'',created:Date.now()};
-  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,max:Math.max(0,+$('pMax').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot};
+  const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,max:Math.max(0,+$('pMax').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot,stoSpot:pStoSpot===pSpot?'':pStoSpot};
   if(!editPid){
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
     if(qty>0&&!exp){$('pHint').textContent='유통기한을 선택하세요(재고가 없으면 상자 수 0)';dpOpen('pExp','pHint');return}
@@ -890,14 +905,14 @@ let zEdit=null;
 function zPrev(){const z={id:'x',name:$('zName').value||'새 약장',rows:$('zRows').value,cols:$('zCols').value};
   $('zPrev').innerHTML=`<div class="zn zC" style="grid-template-columns:repeat(${Math.min(8,Math.max(1,+z.cols||1))},minmax(0,1fr))">${czCells(z).map(c=>`<span class="cell">${esc(c.s)}</span>`).join('')}</div>`}
 function openZone(id){zEdit=id;const z=id?Z[id]:{};$('zTitle').textContent=id?'약장 수정':'약장 추가';
-  $('zName').value=z.name||'';$('zRows').value=z.rows||3;$('zCols').value=z.cols||1;$('zDel').hidden=!id;zPrev();
+  $('zName').value=z.name||'';$('zRows').value=z.rows||3;$('zCols').value=z.cols||1;$('zMid').checked=!!z.mid;$('zDel').hidden=!id;zPrev();
   $('zSheet').classList.add('on');setTimeout(()=>{if(!$('zSheet').contains(document.activeElement))$('zName').focus()},60)}
 ['zName','zRows','zCols'].forEach(k=>$(k).addEventListener('input',zPrev));
 $('zf').addEventListener('submit',e=>{e.preventDefault();const name=$('zName').value.trim();if(!name)return;
-  const id=zEdit||rid('z'),o={name,rows:Math.min(12,Math.max(1,+$('zRows').value||1)),cols:Math.min(8,Math.max(1,+$('zCols').value||1)),order:zEdit?Z[zEdit].order:Date.now()};
+  const id=zEdit||rid('z'),o={name,rows:Math.min(12,Math.max(1,+$('zRows').value||1)),cols:Math.min(8,Math.max(1,+$('zCols').value||1)),mid:$('zMid').checked,order:zEdit?Z[zEdit].order:Date.now()};
   put('zones',id,o);rebuildSpots();closeAll();render();say(`${name} ${zEdit?'수정':'추가'}됨`)});
-$('zDel').addEventListener('click',()=>{const id=zEdit,z=Z[id],pre=`Z:${id}-`,ps=Object.keys(P).filter(k=>(P[k].spot||'').startsWith(pre));
-  ask(`${z.name}을(를) 삭제할까요?`,ps.length?`여기에 지정된 약 ${ps.length}개는 위치 미지정으로 바뀝니다. 약 재고는 그대로예요.`:'지정된 약이 없습니다.',[['삭제','del',()=>{ps.forEach(k=>patchP(k,{spot:null}));drop('zones',id);rebuildSpots();closeAll();render();say(`${z.name} 삭제됨`)}]])});
+$('zDel').addEventListener('click',()=>{const id=zEdit,z=Z[id],pre=`Z:${id}-`,ps=Object.keys(P).filter(k=>(P[k].spot||'').startsWith(pre)||(P[k].stoSpot||'').startsWith(pre));
+  ask(`${z.name}을(를) 삭제할까요?`,ps.length?`여기에 지정된 약 ${ps.length}개는 위치 미지정으로 바뀝니다. 약 재고는 그대로예요.`:'지정된 약이 없습니다.',[['삭제','del',()=>{ps.forEach(k=>{const f={};if((P[k].spot||'').startsWith(pre))f.spot=null;if((P[k].stoSpot||'').startsWith(pre))f.stoSpot=null;patchP(k,f)});drop('zones',id);rebuildSpots();closeAll();render();say(`${z.name} 삭제됨`)}]])});
 
 /* ---------- 확인 창 ---------- */
 let askActs=[];
