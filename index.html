@@ -96,6 +96,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
  <div class="tabs" role="tablist" id="tabs">
   <button role="tab" data-t="list" aria-selected="true">약품 목록</button>
   <button role="tab" data-t="order" aria-selected="false">주문 필요</button>
+  <button role="tab" data-t="kit" aria-selected="false" id="tabKit">검사 키트</button>
   <button role="tab" data-t="chk" aria-selected="false" id="tabChk">정기 확인</button>
   <button role="tab" data-t="map" aria-selected="false">약장 지도</button>
   <button role="tab" data-t="log" aria-selected="false">기록·취소</button>
@@ -744,17 +745,27 @@ function setMode(m){mode=m;document.body.classList.toggle('open',m==='open');doc
 function render(){
   try{renderUnk()}catch(e){}
   rebuildSpots();
-  const all=Object.keys(P).map(id=>({id,...stat(id)}));
+  const allA=Object.keys(P).map(id=>({id,...stat(id)})),all=allA.filter(x=>!x.p.kit),kitsA=allA.filter(x=>x.p.kit);  /* 검사 키트는 약 목록·주문 필요·알림 숫자와 분리 */
   const cnt={ord:0,exp:0,'30':0,warn:0};
   all.forEach(x=>{if(x.need)cnt.ord++;if(x.c==='exp')cnt.exp++;if(x.n!==null&&x.n>=0&&x.n<=30)cnt['30']++;if(x.c==='warn'||x.c==='30')cnt.warn++});
   $('nOrd').textContent=cnt.ord;$('nExp').textContent=cnt.exp;$('n30').textContent=cnt['30'];$('n90').textContent=cnt.warn;
   const nDue=all.filter(x=>isDue(x.p)).length;$('tabChk').textContent=nDue?`정기 확인 (${nDue})`:'정기 확인';
-  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk';$('ordMk').hidden=tab!=='order';
+  const nKo=kitsA.filter(x=>x.need).length;$('tabKit').textContent=nKo?`검사 키트 (주문 ${nKo})`:'검사 키트';$('tabKit').style.color=nKo&&tab!=='kit'?'#d9480f':'';$('band').hidden=tab==='kit';
+  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk'||tab==='kit';$('ordMk').hidden=tab!=='order';
   $('mapBox').hidden=tab!=='map'&&tab!=='chk';
   $('copyBtn').textContent=tab==='order'?'주문 목록 복사':'임박 목록 복사';
   const locs=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))];
   $('locs').innerHTML=locs.map(l=>`<option value="${esc(l)}">`).join('');
   if(tab==='log')return renderLog();
+  if(tab==='kit'){
+    $('mapBox').hidden=true;$('ordMk').hidden=true;
+    const q2=$('q').value.trim().toLowerCase();
+    const kr=kitsA.filter(x=>!q2||[x.p.name,x.p.alias,...lisOf(x.p)].join(' ').toLowerCase().includes(q2)).sort((a,b)=>(b.need-a.need)||(b.ordd-a.ordd)||(a.tot-b.tot)||String(a.p.name||'').localeCompare(String(b.p.name||''),'ko'));
+    const row=x=>{const per=kitPer(x.p),box=per>1?` (약 ${Math.round(x.tot/per*10)/10}상자)`:'',st=x.need?'<span class="tag t-ord">주문 필요</span>':x.ordd?'<span class="tag t-ordd">주문함</span>':'';
+      const b=`<button class="it c-${x.need?'exp':x.ord||x.out?'30':'ok'}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${st}</h3><small>남은 ${esc(x.tot)}개${esc(box)}${x.p.noOrd===true||!(+x.p.min>0)?' · 주문 기준 없음':' · '+esc(+x.p.min)+'개 이하면 주문'}${x.expd?' · 기한 지난 '+esc(x.expd)+'개 제외':''}</small></div><div class="r">${x.e?`<b>${esc(x.tot)}개</b><small>기한 ${esc(short(x.e))}</small>`:'<b>0개</b><small>재고 없음</small>'}</div></button>`;
+      return (x.need||x.ordd)?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd"><button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button></div></div>`:b};
+    $('list').innerHTML=kr.length?`<p class="note">검사 장비 시약·키트예요. 입고는 바코드로, 사용은 검사 결과가 들어올 때 자동으로 빠져요. 주문 기준(낱개)은 키트를 눌러 고치세요.</p>`+kr.map(row).join(''):'<div class="empty">등록된 키트가 없어요. 새 검사가 들어오면 맨 위 알림으로 등록할 수 있어요.</div>';
+    return}
   if(tab==='chk'){
     const info={};all.filter(x=>x.p.solo&&x.p.spot).forEach(x=>{const i=info[x.p.spot]||(info[x.p.spot]={n:0,w:'ok'});i.n++;if(isDue(x.p))i.w='30'});
     const ns=all.filter(x=>x.p.solo&&!x.p.spot).length;
