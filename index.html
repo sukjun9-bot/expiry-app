@@ -967,14 +967,18 @@ function doOpen(code){
     ['이미 없어요 (기록 정리 후 이거 개봉)','',()=>{const grp=rid('x');earlier.forEach(l=>changeLot(l.id,-l.qty,'adj',grp));openMine(grp);afterOpen(pid,grp,`(${short(e0.exp)} 재고 0으로 정리)`)}]
   ]);
 }
-let lastRaw={r:'',t:0};
+/* 일련번호 없는 바코드는 상자를 구분할 수 없어요. 같은 제품(상품번호·유통기한·로트)을 바로 이어서 또 찍으면 한 번 물어봐요.
+   원본 글자가 아니라 해석한 값으로 비교해서, 스캐너와 사진으로 읽은 같은 상자도 같은 걸로 봐요. 입고·개봉 둘 다 적용돼요. */
+const DUP_MS=5*60000;let lastScan={k:'',t:0};
+const scanKey=c=>[c.gtin,c.exp||'',c.lot||''].join('|');
 function handleRaw(raw){
   const c=readCode(raw);$('scanIn').value='';if(!c)return;
   if(document.querySelector('.sheet.on'))return;
-  /* 일련번호 없는 바코드는 상자를 구분할 수 없으니, 바로 이어서 또 찍으면 한 번 물어봐요 */
-  if(mode==='in'&&!c.serial){const k=String(raw).trim(),now=Date.now(),same=lastRaw.r===k&&now-lastRaw.t<8000;lastRaw={r:k,t:now};
-    if(same){const pid=findP(c.gtin);alarmFx();ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 약'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[['다른 상자예요 (추가)','pri',()=>doIn(c)]]);return}}
-  mode==='in'?doIn(c):doOpen(c);
+  const k=scanKey(c),now=Date.now(),same=!c.serial&&lastScan.k===k&&now-lastScan.t<DUP_MS;lastScan={k,t:now};
+  const act=mode==='in'?doIn:doOpen;
+  if(same){const pid=findP(c.gtin);alarmFx();
+    ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 제품'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[[mode==='in'?'다른 상자예요 (추가)':'다른 상자예요 (개봉 −1)','pri',()=>act(c)]]);return}
+  act(c);
 }
 $('scanForm').addEventListener('submit',e=>{e.preventDefault();handleRaw($('scanIn').value)});
 $('manualBtn').addEventListener('click',()=>openP(null,null));
