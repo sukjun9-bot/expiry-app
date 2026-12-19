@@ -766,7 +766,7 @@ function render(){
       const b=`<button class="it c-${x.need?'exp':x.ord||x.out?'30':'ok'}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${st}</h3><small>남은 ${esc(x.tot)}개${per>1?' · 1박스 '+per+'개':''}${x.p.noOrd===true||!(+x.p.min>0)?' · 주문 기준 없음':' · '+esc(+x.p.min)+'개 이하면 주문'}${x.expd?' · 기한 지난 '+esc(x.expd)+'개 제외':''}${x.p.packDays?(packOpenD(x.p)===null?' · 열린 팩 없음':' · 열린 팩 '+(packOpenD(x.p)+1)+'일째/'+x.p.packDays+'일 · 열린 팩 남은 '+packLeft(x)+'개'):''}</small></div><div class="r">${x.e?`<b>${esc(big)}</b><small>기한 ${esc(short(x.e))}</small>`:'<b>0개</b><small>재고 없음</small>'}</div></button>`;
       const sd=[(x.need||x.ordd)?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'',x.p.packDays?`<button type="button" data-kopen="${esc(x.id)}">새 팩 열기</button>`:'',packDue(x)?`<button type="button" data-kdis="${esc(x.id)}">남은 ${packLeft(x)}개 폐기</button>`:''].join('');
       return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b};
-    $('list').innerHTML=kr.length?`<p class="note">검사 장비 시약·키트예요. 입고는 바코드로, 사용은 검사 결과가 들어올 때 자동으로 빠져요. 주문 기준(낱개)은 키트를 눌러 고치세요.</p>`+kr.map(row).join(''):'<div class="empty">등록된 키트가 없어요. 새 검사가 들어오면 맨 위 알림으로 등록할 수 있어요.</div>';
+    $('list').innerHTML=kr.length?`<p class="note">검사 장비 시약·키트예요. 팩 유효일이 있는 키트(혈액가스 등)는 새 팩을 열 때 꼭 바코드를 찍어 주세요(위쪽 '개봉' 모드). 입고는 바코드로, 사용은 검사 결과가 들어올 때 자동으로 빠져요. 주문 기준(낱개)은 키트를 눌러 고치세요.</p>`+kr.map(row).join(''):'<div class="empty">등록된 키트가 없어요. 새 검사가 들어오면 맨 위 알림으로 등록할 수 있어요.</div>';
     return}
   if(tab==='chk'){
     const info={};pool.filter(x=>x.p.solo&&x.p.spot).forEach(x=>{const i=info[x.p.spot]||(info[x.p.spot]={n:0,w:'ok'});i.n++;if(isDue(x.p))i.w='30'});
@@ -815,6 +815,15 @@ const un=p=>p.unit||'상자';
 const packOpenD=p=>p&&p.packDays&&p.openAt?Math.floor((Date.now()-p.openAt)/864e5):null;
 const packLeft=x=>{const per=kitPer(x.p);return per>1?x.tot%per:0};  /* 열린 팩에 남은 개수 = 전체 − 새 팩 수×팩당 개수 */
 const packDue=x=>{const d=packOpenD(x.p);return d!==null&&d>=x.p.packDays&&packLeft(x)>0};
+/* 새 팩 열기: 바코드를 찍어서 열게 안내(스캐너·사진 둘 다) · 찍으면 doOpen이 openPack으로 이어져요 */
+function openPack(pid,code){const p=P[pid];if(!p)return;
+  const go=()=>{patchP(pid,{openAt:Date.now(),openExp:code?.exp||null,openLot:code?.lot||null});render();toast(`${p.name}: 새 팩 열기 기록 · ${p.packDays}일(${new Date(Date.now()+p.packDays*864e5).getMonth()+1}/${new Date(Date.now()+p.packDays*864e5).getDate()})까지 쓰고 폐기${code?.exp?' · 기한 '+short(code.exp):''}`)};
+  const r=packLeft(stat(pid));
+  if(p.openAt&&r>0)ask('열려 있는 팩이 있어요',`기록상 열린 팩에 ${r}개가 남아 있어요. 새 팩을 열면 그 팩은 안 쓰는 걸로 보고 남은 ${r}개를 폐기로 기록해요.`,[['남은 것 폐기하고 새 팩 열기','pri',()=>{discardPack(pid);go()}]]);else go()}
+function packGuide(pid){const p=P[pid];if(!p)return;
+  ask('새 팩 바코드를 찍어 주세요',`${p.name}: 새 팩을 열 때는 바코드를 꼭 찍어야 21일 계산이 시작돼요. 스캐너로 찍거나, [사진으로 스캔]으로 팩 바코드를 사진 찍으면 돼요. 지금 '개봉' 모드로 바꿔 둘게요.`,[
+    ['바코드 찍으러 가기','pri',()=>{setMode('open');window.scrollTo({top:0,behavior:'smooth'});say(`${p.name} 새 팩 바코드를 찍어 주세요 (스캐너 또는 사진으로 스캔)`);setTimeout(()=>$('scanIn').focus(),300)}],
+    ['바코드 없이 그냥 열기','',()=>openPack(pid,null)]])}
 function discardPack(pid){const x=stat(pid),r=packLeft(x);let rem=r;for(const l of lotsOf(pid)){if(rem<=0)break;if(days(l.exp)<0)continue;const t=Math.min(l.qty,rem);if(t>0){changeLot(l.id,-t,'dis');rem-=t}}patchP(pid,{openAt:null});render();toast(`${P[pid].name}: 열린 팩 남은 ${r-rem}개 폐기`)}
 const kitPer=p=>p&&p.kit?Math.max(1,Math.floor(+p.per)||1):1;
 const kk=s=>String(s||'').trim().replace(/[.$#\[\]\/]/g,'_');
@@ -1025,6 +1034,7 @@ function doOpen(code){
   const pid=findP(code.gtin);
   if(!pid){say('등록되지 않은 약이에요. 입고 모드에서 먼저 등록하세요.');return}
   const ls=lotsOf(pid),name=P[pid].name;
+  if(P[pid].kit&&P[pid].packDays){openPack(pid,code);return}
   if(P[pid].solo){say(`${name}: 정기 확인 약이에요. 개봉은 안 찍어도 돼요. 입고하려면 위의 입고 버튼을 누르세요.`);return}
   if(!code.exp){
     if(!ls.length){say(`${name}: 기록상 미개봉 재고가 없어요. 약 목록에서 실사로 맞춰 주세요.`);return}
@@ -1064,9 +1074,7 @@ $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return ope
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
-  const ko=e.target.closest('[data-kopen]');if(ko){const id=ko.dataset.kopen,p=P[id];if(!p)return;
-    const go=()=>{patchP(id,{openAt:Date.now()});render();say(`${p.name}: 새 팩을 열었어요 · ${p.packDays}일 뒤에 폐기 알림이 떠요`)};
-    const r=packLeft(stat(id));if(p.openAt&&r>0)ask('열려 있는 팩이 있어요',`기록상 열린 팩에 ${r}개가 남아 있어요. 새 팩을 열면 그 팩은 쓰지 않는 걸로 보고 남은 ${r}개를 폐기해요.`,[['남은 것 폐기하고 새 팩 열기','pri',()=>{discardPack(id);go()}]]);else go();return}
+  const ko=e.target.closest('[data-kopen]');if(ko){packGuide(ko.dataset.kopen);return}
   const kd=e.target.closest('[data-kdis]');if(kd){const id=kd.dataset.kdis,r=packLeft(stat(id));ask('열린 팩 폐기',`${P[id].name}: 개봉 후 ${P[id].packDays}일이 지났어요. 남은 ${r}개를 폐기로 기록할까요?`,[['폐기','pri',()=>discardPack(id)]]);return}
   const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;if(p.ordAt){clrOrd(o.dataset.ordq);say(`${p.name} 주문함 표시를 지웠어요`)}else{patchP(o.dataset.ordq,{ordAt:Date.now()});say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}render();return}
   const b=e.target.closest('.it');if(b)openP(b.dataset.pid,null);
