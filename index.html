@@ -794,6 +794,8 @@ function render(){
     return}
   if(tab==='eye'){
     $('mapBox').hidden=true;$('ordMk').hidden=true;
+    if(eyeImp){const r=eyeImp,row=x=>`<div class="note" style="margin:2px 0">${esc(P[x.id].name)} → ${esc(EYEG[x.eye])} · ${x.min>0?esc(x.min)+' 이하 주문':'다 쓰면 주문'} · 최소 ${esc(x.unit)}</div>`;
+      $('list').innerHTML=`<p class="note"><b>시트 기준 불러오기</b><br>재고 개수는 그대로 두고, 구분·주문 기준·최소 단위만 바꿔요.</p><h3 style="font-size:14px;margin:10px 2px 2px">맞는 약 ${r.ok.length}종</h3>${r.ok.map(row).join('')||'<div class="empty">맞는 약이 없어요.</div>'}${r.ask2.length?`<h3 style="font-size:14px;margin:10px 2px 2px">이름이 여러 개와 맞아서 건너뜀 ${r.ask2.length}종</h3>${r.ask2.map(x=>`<div class="note" style="margin:2px 0">${esc(x.n)} ← ${x.names.map(esc).join(' / ')}</div>`).join('')}`:''}${r.none.length?`<h3 style="font-size:14px;margin:10px 2px 2px">앱에서 못 찾음 ${r.none.length}종</h3><div class="note" style="margin:2px 0">${r.none.map(esc).join(', ')}</div>`:''}<div style="display:flex;gap:8px;margin:14px 0 60px"><button type="button" data-eimp="go" style="flex:1"${r.ok.length?'':' disabled'}>이대로 적용</button><button type="button" data-eimp="x" style="flex:1">닫기</button></div>`;return}
     const q3=$('q').value.trim().toLowerCase(),od=['drop','cold','oint'];
     const er=eyeA.filter(x=>!q3||[x.p.name,x.p.alias].join(' ').toLowerCase().includes(q3)).sort((a,b)=>(od.indexOf(a.p.eye)-od.indexOf(b.p.eye))||String(a.p.name||'').localeCompare(String(b.p.name||''),'ko'));
     const cell=x=>{const live=x.ls.filter(l=>days(l.exp)>=0),f=live[0],un1=esc(un(x.p));
@@ -802,7 +804,7 @@ function render(){
       const eo=(x.need||x.ordd)?`<button type="button" class="eo" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';
       return `<div class="ec${x.need?' need':x.ordd?' od':''}"><div class="eh"><button type="button" class="en" data-epid="${esc(x.id)}">${esc(x.p.name)}</button><div class="es"><button type="button" data-ey="m" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 빼기">−</button><b>${esc(x.tot)}</b><button type="button" data-ey="p" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 더하기">+</button></div></div><div class="ei"><small class="${soon?'w':''}">${rule} · ${ex}${x.expd?' · 기한 지난 '+esc(x.expd):''}</small>${eo}</div></div>`};
     let gh='';
-    $('list').innerHTML=er.length?`<p class="note">− 는 기한 빠른 것부터 빠져요. 이름을 누르면 주문 기준을 고쳐요.</p><div class="eg">`+er.map(x=>{const h=x.p.eye!==gh?(gh=x.p.eye,`<div class="gh">${esc(EYEG[gh]||'안약')}</div>`):'';return h+cell(x)}).join('')+'</div>':'<div class="empty">안약으로 지정한 약이 없어요.<br>약을 눌러 "안약 구분"을 고르면 여기에 모여요.</div>';
+    $('list').innerHTML=er.length?`<p class="note">− 는 기한 빠른 것부터 빠져요. 이름을 누르면 주문 기준을 고쳐요. <button type="button" data-eimp="open" style="min-height:28px;height:28px;padding:0 10px;font-size:12px">시트 기준 불러오기</button></p><div class="eg">`+er.map(x=>{const h=x.p.eye!==gh?(gh=x.p.eye,`<div class="gh">${esc(EYEG[gh]||'안약')}</div>`):'';return h+cell(x)}).join('')+'</div>':'<div class="empty">안약으로 지정한 약이 없어요.<br>약을 눌러 "안약 구분"을 고르거나,<br><button type="button" data-eimp="open">시트 기준 불러오기</button></div>';
     return}
   if(tab==='chk'){
     const info={};pool.filter(x=>x.p.solo&&x.p.spot).forEach(x=>{const i=info[x.p.spot]||(info[x.p.spot]={n:0,w:'ok'});i.n++;if(isDue(x.p))i.w='30'});
@@ -1108,13 +1110,14 @@ $('scanForm').addEventListener('submit',e=>{e.preventDefault();handleRaw($('scan
 $('manualBtn').addEventListener('click',()=>openP(null,null));
 $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 $('band').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=filter===b.dataset.f?'':b.dataset.f;document.querySelectorAll('#band button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));if(tab!=='list')setTab('list');else render()});
-function setTab(t){tab=t;if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));render()}
+function setTab(t){tab=t;eyeImp=null;if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
 let qT=0;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,150)});
 $('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
+  const ei=e.target.closest('[data-eimp]');if(ei){const v=ei.dataset.eimp;if(v==='open')eyeImp=eyeMatch();else if(v==='go'){eyeApply();return}else eyeImp=null;render();return}
   const ey=e.target.closest('[data-ey]');if(ey){eyeAct(ey.dataset.pid,ey.dataset.ey);return}
   const ep=e.target.closest('[data-epid]');if(ep){openP(ep.dataset.epid,null);return}
   const ko=e.target.closest('[data-kopen]');if(ko){packGuide(ko.dataset.kopen);return}
@@ -1122,6 +1125,27 @@ $('list').addEventListener('click',e=>{
   const o=e.target.closest('[data-ordq]');if(o){const p=P[o.dataset.ordq];if(!p)return;if(p.ordAt){clrOrd(o.dataset.ordq);say(`${p.name} 주문함 표시를 지웠어요`)}else{patchP(o.dataset.ordq,{ordAt:Date.now()});say(`${p.name} 주문함으로 표시했어요 · 입고되면 자동으로 풀려요`)}render();return}
   const b=e.target.closest('.it');if(b)openP(b.dataset.pid,null);
 });
+/* 안약 주문 기준표(시트 사진 기준). 재고 개수는 건드리지 않고 구분·주문 기준·최소 단위만 맞춘다 */
+const EYESHEET=[
+['아이리스','drop',6,10],['쿠알론','drop',2,2],['브로낙','drop',2,2],['오큐프록스','drop',10,10],['트로나','drop',10,10],['쿠아렌','drop',10,10],['무로128','drop',3,3],['맥시트롤','drop',5,10],['브리모니딘','drop',0,1],
+['아줍트','drop',0,1,'아좁트,아즙트,아즐트'],['잘라탄','drop',2,2,'젤라탄'],['미드린피','drop',1,2,'미드린-p'],['아트로핀','drop',0,1],['코솝','drop',5,5],['프레드포르테','drop',0,2],['크라비트','drop',3,3],['오큐카르핀','drop',1,1],['오큐메토론','drop',1,1],['가리유니','drop',3,2],
+['오큐플리틴','cold',1,2],['알가인','cold',0,1],
+['포러스','oint',5,3,'포리스'],['오큐프록스','oint',3,2],['리포직','oint',5,10],['옵티실드','oint',3,3,'올티실드'],['디젠타','oint',1,2]];
+const nz=t=>String(t||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[\s\-_.]/g,'');
+function eyeMatch(){
+  const ids=Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit),dup=new Set(EYESHEET.map(r=>r[0]).filter((n,i,a)=>a.indexOf(n)!==i));
+  const ok=[],none=[],ask2=[];
+  EYESHEET.forEach(([n,eye,min,unit,al])=>{
+    const keys=[n].concat(al?al.split(','):[]).map(nz);
+    let c=ids.filter(id=>{const p=P[id],hay=[nz(p.name),nz(p.alias)];return keys.some(k=>k&&hay.some(h=>h&&(h.includes(k)||(h.length>=2&&k.includes(h)))))});
+    if(dup.has(n)){const yk=id=>/연고/.test(String(P[id].name)+String(P[id].alias||''));c=c.filter(id=>eye==='oint'?yk(id):!yk(id))}
+    if(c.length>1){const ex=c.filter(id=>keys.includes(nz(P[id].name)));if(ex.length===1)c=ex}
+    if(c.length===1)ok.push({id:c[0],n,eye,min,unit});
+    else if(c.length>1)ask2.push({n,names:c.map(id=>P[id].name)});
+    else none.push(n+(eye==='oint'?' (안연고)':''))});
+  return{ok,none,ask2}}
+let eyeImp=null;
+function eyeApply(){if(!eyeImp)return;const n=eyeImp.ok.length;eyeImp.ok.forEach(r=>patchP(r.id,{eye:r.eye,min:r.min,ordUnit:r.unit>0?r.unit:undefined}));eyeImp=null;render();toast(`안약 ${n}종 주문 기준을 맞췄어요`)}
 function eyeAct(pid,a){
   const p=P[pid];if(!p)return;const live=lotsOf(pid).filter(l=>days(l.exp)>=0),tch=()=>{if(Date.now()-(p.chk||0)>6e4)patchP(pid,{chk:Date.now()})};
   if(a==='m'){if(!live.length){say(`${p.name}: 뺄 재고가 없어요`);return}const l=live[0],g=changeLot(l.id,-1,'adj');tch();render();toast(`${p.name} −1 · ${short(l.exp)} 기한분에서 뺐어요`,G[g].grp);return}
