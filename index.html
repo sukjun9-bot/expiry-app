@@ -112,6 +112,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
  <p class="note"><button id="meBtn" type="button">👤 이름 정하기</button></p>
  <p class="note"><button id="scBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0"></button></p>
  <p class="note"><button id="tstBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">🔧 저장소 점검</button></p>
+ <p class="note"><button id="shBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">📊 약 현황 구글 시트</button></p>
  <div id="nmBox" hidden></div>
 
 <style>
@@ -240,6 +241,8 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <summary>관리 설정 (다른 이름·주문 알림·임박 기준)</summary>
   <label for="pAlias">다른 이름(영어·성분명·별명, 검색용)</label>
   <input id="pAlias" placeholder="예: rimadyl, 카프로펜">
+  <label for="pCat">분류 (구글 시트 정리용)</label>
+  <select id="pCat"></select>
   <label>정기 확인 품목</label>
   <div class="radio" id="pChk">
    <button type="button" data-v="0" aria-pressed="true">아니요<small>보통 약</small></button>
@@ -882,7 +885,7 @@ function openP(pid,code){
   $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
-  $('pKit').checked=!!p.kit;$('pPackD').value=p.packDays||'';$('pPer').value=p.per||1;$('pLis').value=lisOf(p).join(', ');$('pKitBox').hidden=!p.kit;setEye(p.eye||'');$('pOrdU').value=p.ordUnit||'';
+  $('pKit').checked=!!p.kit;$('pPackD').value=p.packDays||'';$('pPer').value=p.per||1;$('pLis').value=lisOf(p).join(', ');$('pKitBox').hidden=!p.kit;setEye(p.eye||'');$('pCat').value=p.cat||'';$('pOrdU').value=p.ordUnit||'';
   renderLots();
   $('pSheet').classList.add('on');
   if(!pid&&code){lookup(code.gtin).then(r=>{if(!r||editPid||pendCode!==code)return;if(!$('pName').value){$('pName').value=r.name;$('pCode').textContent+=` · 표준코드 목록: ${r.co}`;if(!$('pExp').value&&document.activeElement!==$('pName'))dpOpen('pExp','pHint')}})}
@@ -960,7 +963,7 @@ $('pf').addEventListener('submit',e=>{
   const base=editPid?P[editPid]:{gtin:pendCode?pendCode.gtin:'',created:Date.now()};
   const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,max:Math.max(0,+$('pMax').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot,stoSpot:pStoSpot===pSpot?'':pStoSpot};
   o.kit=$('pKit').checked?true:undefined;o.packDays=o.kit&&+$('pPackD').value>0?Math.floor(+$('pPackD').value):undefined;o.per=o.kit?Math.max(1,Math.floor(+$('pPer').value)||1):undefined;
-  o.eye=eyeVal()||undefined;o.ordUnit=o.eye&&+$('pOrdU').value>0?Math.floor(+$('pOrdU').value):undefined;
+  o.cat=$('pCat').value||undefined;o.eye=eyeVal()||undefined;o.ordUnit=o.eye&&+$('pOrdU').value>0?Math.floor(+$('pOrdU').value):undefined;
   {const ks=$('pLis').value.split(',').map(kk).filter(Boolean);o.lis=o.kit&&ks.length?Object.fromEntries(ks.map(k=>[k,1])):undefined}
   if(!editPid){
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
@@ -1152,6 +1155,31 @@ function eyeAct(pid,a){
   if(a==='m'){if(!live.length){say(`${p.name}: 뺄 재고가 없어요`);return}const l=live[0],g=changeLot(l.id,-1,'adj');tch();render();toast(`${p.name} −1 · ${short(l.exp)} 기한분에서 뺐어요`,G[g].grp);return}
   if(!live.length){openIn(pid,null);return}
   const l=live[live.length-1],g=changeLot(l.id,1,'adj');tch();render();toast(`${p.name} +1 · ${short(l.exp)} 기한분에 더했어요`,G[g].grp)}
+/* 약 현황 구글 시트: 분류별로 묶어 Apps Script 웹앱으로 보낸다. 주소·비밀 글자는 이 기기에만 저장(저장소에 넣지 않음) */
+const CATK=[['스테로이드',/프레드니|덱사|dexa|prednis|스테로이드|트리암/i],['항생제',/아목|클라불|오구멘|세파|세팔|엔로|바이트릴|마르보|독시|메트로니|클린다|클리다|시프로|제타신|항생|amox|clav|cef|doxy|metronid|clinda|enroflox|marbo|cipro/i],['소염·진통제',/리마딜|카프로펜|메록|멜록|메타캄|록시캄|트라마돌|가바펜|부프레노|진통|소염|나프록|rimadyl|metacam|meloxi|tramadol|gabapentin|buprenorph|carprofen|robenacoxib|오닉시/i],['위장·구토',/오메프|파모티딘|스크랄|수크랄|마로피턴|세레니아|온단|메토클로|구토|위장|지사|프로바이오|란소|라니티|ome|famot|sucral|maropitant|ondans|metoclo|제산/i],['심장·이뇨',/피모벤단|베트메딘|에날|엔라|암로|아테놀|푸로세|토르세|스피로|심장|이뇨|pimobendan|enalapril|furosemide|torasemide|spirono|benazepril|베나제/i],['호르몬·내분비',/인슐린|비토릴|카베르|티로|메티마졸|갑상|트릴로|insulin|thyro|methimazole|trilostane|levothy/i],['신경·항경련',/페노바|레베티|케프라|브로마이드|디아제|항경련|phenobarb|levetir|diazep|zonis/i],['마취·진정',/케타민|졸레틸|프로포폴|이소플|세보|덱스메|메데토|미다졸|알팍산|아티파|마취|진정|ketamine|propofol|isoflurane|sevoflu|dexmedet|medetom|atipam|midazol|alfax/i],['응급·수액',/에피네|도파민|리도카|염화칼|포도당|중탄산|수액|링거|생리식염|하트만|헤파린|epineph|dopamine|lidoc|dextrose|saline|ringer|heparin|bicarb/i],['구충·예방',/넥스가드|심장사상충|하트가드|프론트|레볼루션|브라벡토|심파리카|구충|백신|드론탈|파나쿠어|vaccine|nexgard|heartgard|revolution|bravecto|simparica|fenbendazole|펜벤다/i],['피부·귀·외용',/연고|크림|샴푸|귀세정|이어|오티|클로르헥|세척|소독|베타딘|포비돈|드레싱|무피로신|ear|otic|shampoo|chlorhex|povidone|mupirocin|스프레이/i],['영양제·보조제',/영양|비타민|오메가|밀크씨슬|유산균|관절|글루코사민|세스틸|철분|아미노|silymarin|vitamin|omega|glucosamine|probiotic/i]];
+const CATS=['안약'].concat(CATK.map(c=>c[0]),['기타']);
+(()=>{const o=$('pCat');o.appendChild(new Option('자동 (이름으로 맞춰요)',''));CATS.forEach(c=>o.appendChild(new Option(c,c)))})();
+function catOf(p){if(p.cat)return p.cat;if(p.eye)return '안약';const t=String(p.name||'')+' '+String(p.alias||'');for(const[n,re]of CATK)if(re.test(t))return n;return '미분류'}
+const SHHEAD=['분류','약 이름','총 개수','단위','가장 빠른 기한','기한 상태','위치','주문 기준','주문 상태'];
+function shRows(){
+  const co=CATS.concat(['미분류']),eyeN={drop:'점안액',cold:'냉장 점안액',oint:'안연고'};
+  return Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit).map(id=>{const p=P[id],x=stat(id),live=x.ls.filter(l=>days(l.exp)>=0),f=live[0],d=f?days(f.exp):null,c=catOf(p);
+    return{c,n:p.name,r:[c+(p.eye?' · '+eyeN[p.eye]:''),p.name,x.tot,un(p),f?f.exp:'',x.expd>0?'기한 지난 '+x.expd:(d!==null&&d<=30?'30일 이내':''),p.loc||'',x.off?'기준 없음':(+p.min>0?p.min+' 이하 주문':'다 쓰면 주문')+(+p.ordUnit>0?' (최소 '+p.ordUnit+')':''),x.need?'주문 필요':(x.ordd?'주문함':'')]}})
+    .sort((a,b)=>(co.indexOf(a.c)-co.indexOf(b.c))||String(a.r[0]).localeCompare(b.r[0],'ko')||a.n.localeCompare(b.n,'ko')).map(o=>o.r)}
+const SHK='exp-sheet',shGet=()=>{try{return JSON.parse(localStorage.getItem(SHK)||'null')||{}}catch(e){return{}}},shSet=v=>{try{localStorage.setItem(SHK,JSON.stringify(v))}catch(e){}};
+function shPanel(edit){
+  const box=$('nmBox');box.textContent='';const PN=mk('div','nmP');box.appendChild(PN);box.hidden=false;const c=shGet(),btn=(t,f,cls)=>{const b=mk('button',cls||'',t);b.type='button';b.onclick=f;b.style.margin='4px 4px 0 0';return b},close=btn('닫기',()=>{box.hidden=true});
+  PN.appendChild(mk('h2','','약 현황 구글 시트'));
+  if(c.url&&c.key&&!edit){
+    const st=mk('p','','분류별 최신 현황을 시트에 덮어써요. 개수·유통기한은 지금 앱 기준이에요.');st.style.margin='6px 0';PN.appendChild(st);
+    PN.appendChild(btn('시트로 보내기',async()=>{st.textContent='보내는 중…';try{const rows=shRows(),r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,head:SHHEAD,rows})}),j=await r.json();st.textContent=j&&j.ok?`✅ ${j.n}종을 보냈어요. 시트에서 확인하세요.`:'❌ 시트가 거절했어요: '+(j&&j.error||'알 수 없음')}catch(e){st.textContent='❌ 못 보냈어요. 보내는 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'}},'pri'));
+    if(c.open){const a=mk('a','','시트 열기');a.href=c.open;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;margin:4px 4px 0 0;padding:10px 14px;text-decoration:underline';PN.appendChild(a)}
+    PN.appendChild(btn('설정 바꾸기',()=>shPanel(true)));PN.appendChild(close);return}
+  const hp=mk('p','','처음 한 번만 설정해요. 이 기기에만 저장돼요(저장소에는 안 올라가요).');hp.style.margin='6px 0';PN.appendChild(hp);
+  const f=(l,k,ph)=>{PN.appendChild(mk('label','',l));const i=mk('input');i.value=c[k]||'';i.placeholder=ph;i.autocomplete='off';i.dataset.k=k;PN.appendChild(i)};
+  f('보내는 주소 (Apps Script 웹앱 주소)','url','https://script.google.com/macros/s/…/exec');f('비밀 글자 (스크립트에 적은 것과 같게)','key','');f('시트 열기 주소 (구글 시트 링크)','open','https://docs.google.com/spreadsheets/d/…');
+  PN.appendChild(btn('저장',()=>{const v={};PN.querySelectorAll('input[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());if(v.url&&!/^https:\/\/script\.google\.com\//.test(v.url)){say('보내는 주소는 script.google.com 으로 시작해야 해요');return}shSet(v);shPanel(false)},'pri'));PN.appendChild(close)}
+$('shBtn').onclick=()=>shPanel(false);
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
   if(a==='lv'){patchP(pid,{pct:v,chk:Date.now()});const s=stat(pid);if(!s.ord&&P[pid].ordAt&&!pendOrd(P[pid]))clrOrd(pid);render();say(`${p.name} 잔량 ${v}%${s.ord?' · 주문 필요':''}`);return}
