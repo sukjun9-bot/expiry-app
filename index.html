@@ -97,7 +97,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
   <button role="tab" data-t="list" aria-selected="true">약품 목록</button>
   <button role="tab" data-t="order" aria-selected="false">주문 필요</button>
   <button role="tab" data-t="kit" aria-selected="false" id="tabKit">검사 키트</button>
-  <button role="tab" data-t="eye" aria-selected="false" id="tabEye">안약</button>
+  <button role="tab" data-t="eye" aria-selected="false" id="tabEye">안약관리</button>
   <button role="tab" data-t="chk" aria-selected="false" id="tabChk">정기 확인</button>
   <button role="tab" data-t="map" aria-selected="false">약장 지도</button>
   <button role="tab" data-t="log" aria-selected="false">기록·취소</button>
@@ -775,7 +775,7 @@ function render(){
   all.forEach(x=>{if(x.need)cnt.ord++;if(x.c==='exp')cnt.exp++;if(x.n!==null&&x.n>=0&&x.n<=30)cnt['30']++;if(x.c==='warn'||x.c==='30')cnt.warn++});
   $('nOrd').textContent=cnt.ord;$('nExp').textContent=cnt.exp;$('n30').textContent=cnt['30'];$('n90').textContent=cnt.warn;
   const pool=tab==='chk'?allA:all,nDue=allA.filter(x=>isDue(x.p)).length;$('tabChk').textContent=nDue?`정기 확인 (${nDue})`:'정기 확인';
-  const nKo=kitsA.filter(x=>x.need).length,nPk=kitsA.filter(packDue).length;$('tabKit').textContent=(nKo||nPk)?`검사 키트 (${[nKo?'주문 '+nKo:'',nPk?'폐기 '+nPk:''].filter(Boolean).join(' · ')})`:'검사 키트';$('tabKit').style.color=(nKo||nPk)&&tab!=='kit'?'#d9480f':'';$('band').hidden=tab==='kit'||tab==='eye';const nEy=eyeA.filter(x=>x.need).length;$('tabEye').textContent=nEy?`안약 ${nEy}`:'안약';$('tabEye').style.color=nEy&&tab!=='eye'?'#d9480f':'';
+  const nKo=kitsA.filter(x=>x.need).length,nPk=kitsA.filter(packDue).length;$('tabKit').textContent=(nKo||nPk)?`검사 키트 (${[nKo?'주문 '+nKo:'',nPk?'폐기 '+nPk:''].filter(Boolean).join(' · ')})`:'검사 키트';$('tabKit').style.color=(nKo||nPk)&&tab!=='kit'?'#d9480f':'';$('band').hidden=tab==='kit'||tab==='eye';const nEy=eyeA.filter(x=>x.need).length;$('tabEye').textContent=nEy?`안약관리 ${nEy}`:'안약관리';$('tabEye').style.color=nEy&&tab!=='eye'?'#d9480f':'';
   $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk'||tab==='kit'||tab==='eye';$('ordMk').hidden=tab!=='order';
   $('mapBox').hidden=tab!=='map'&&tab!=='chk';
   $('copyBtn').textContent=tab==='order'?'주문 목록 복사':'임박 목록 복사';
