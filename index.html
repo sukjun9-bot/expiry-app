@@ -795,7 +795,7 @@ function render(){
   if(tab==='eye'){
     $('mapBox').hidden=true;$('ordMk').hidden=true;
     if(eyeImp){const r=eyeImp,row=x=>`<div class="note" style="margin:2px 0">${esc(P[x.id].name)} → ${esc(EYEG[x.eye])} · ${x.min>0?esc(x.min)+' 이하 주문':'다 쓰면 주문'} · 최소 ${esc(x.unit)}</div>`;
-      $('list').innerHTML=`<p class="note"><b>시트 기준 불러오기</b><br>재고 개수는 그대로 두고, 구분·주문 기준·최소 단위만 바꿔요.</p><h3 style="font-size:14px;margin:10px 2px 2px">맞는 약 ${r.ok.length}종</h3>${r.ok.map(row).join('')||'<div class="empty">맞는 약이 없어요.</div>'}${r.ask2.length?`<h3 style="font-size:14px;margin:10px 2px 2px">이름이 여러 개와 맞아서 건너뜀 ${r.ask2.length}종</h3>${r.ask2.map(x=>`<div class="note" style="margin:2px 0">${esc(x.n)} ← ${x.names.map(esc).join(' / ')}</div>`).join('')}`:''}${r.none.length?`<h3 style="font-size:14px;margin:10px 2px 2px">앱에서 못 찾음 ${r.none.length}종</h3><div class="note" style="margin:2px 0">${r.none.map(esc).join(', ')}</div>`:''}<div style="display:flex;gap:8px;margin:14px 0 60px"><button type="button" data-eimp="go" style="flex:1"${r.ok.length?'':' disabled'}>이대로 적용</button><button type="button" data-eimp="x" style="flex:1">닫기</button></div>`;return}
+      $('list').innerHTML=`<p class="note"><b>시트 기준 불러오기</b><br>재고 개수는 그대로 두고, 구분·주문 기준·최소 단위만 바꿔요.</p><h3 style="font-size:14px;margin:10px 2px 2px">맞는 약 ${r.ok.length}종</h3>${r.ok.map(row).join('')||'<div class="empty">맞는 약이 없어요.</div>'}${(r.extra||[]).length?`<h3 style="font-size:14px;margin:10px 2px 2px">안약으로 보이는 다른 약 ${r.extra.length}종 (구분만 바꿔요, 주문 기준은 그대로)</h3>${r.extra.map(x=>`<label class="note" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" data-exc="${esc(x.id)}" checked style="width:auto;min-height:0">${esc(P[x.id].name)} → ${esc(EYEG[x.eye])}</label>`).join('')}`:''}${r.ask2.length?`<h3 style="font-size:14px;margin:10px 2px 2px">이름이 여러 개와 맞아서 건너뜀 ${r.ask2.length}종</h3>${r.ask2.map(x=>`<div class="note" style="margin:2px 0">${esc(x.n)} ← ${x.names.map(esc).join(' / ')}</div>`).join('')}`:''}${r.none.length?`<h3 style="font-size:14px;margin:10px 2px 2px">앱에서 못 찾음 ${r.none.length}종</h3><div class="note" style="margin:2px 0">${r.none.map(esc).join(', ')}</div>`:''}<div style="display:flex;gap:8px;margin:14px 0 60px"><button type="button" data-eimp="go" style="flex:1"${r.ok.length||(r.extra||[]).length?'':' disabled'}>이대로 적용</button><button type="button" data-eimp="x" style="flex:1">닫기</button></div>`;return}
     const q3=$('q').value.trim().toLowerCase(),od=['drop','cold','oint'];
     const er=eyeA.filter(x=>!q3||[x.p.name,x.p.alias].join(' ').toLowerCase().includes(q3)).sort((a,b)=>(od.indexOf(a.p.eye)-od.indexOf(b.p.eye))||String(a.p.name||'').localeCompare(String(b.p.name||''),'ko'));
     const cell=x=>{const live=x.ls.filter(l=>days(l.exp)>=0),f=live[0],un1=esc(un(x.p));
@@ -1143,9 +1143,10 @@ function eyeMatch(){
     if(c.length===1)ok.push({id:c[0],n,eye,min,unit});
     else if(c.length>1)ask2.push({n,names:c.map(id=>P[id].name)});
     else none.push(n+(eye==='oint'?' (안연고)':''))});
-  return{ok,none,ask2}}
+  const got=new Set(ok.map(r=>r.id)),extra=ids.filter(id=>!got.has(id)&&!P[id].eye&&/점안|안약|안연고|안과|eye|ophth|drops?\b/i.test(String(P[id].name)+' '+String(P[id].alias||''))).map(id=>({id,eye:/연고|oint/i.test(String(P[id].name)+String(P[id].alias||''))?'oint':/냉장/.test(String(P[id].name))?'cold':'drop'}));
+  return{ok,none,ask2,extra}}
 let eyeImp=null;
-function eyeApply(){if(!eyeImp)return;const n=eyeImp.ok.length;eyeImp.ok.forEach(r=>patchP(r.id,{eye:r.eye,min:r.min,ordUnit:r.unit>0?r.unit:undefined}));eyeImp=null;render();toast(`안약 ${n}종 주문 기준을 맞췄어요`)}
+function eyeApply(){if(!eyeImp)return;const n=eyeImp.ok.length,ex=[...document.querySelectorAll('[data-exc]:checked')].map(c=>eyeImp.extra.find(x=>x.id===c.dataset.exc)).filter(Boolean);eyeImp.ok.forEach(r=>patchP(r.id,{eye:r.eye,min:r.min,ordUnit:r.unit>0?r.unit:undefined}));ex.forEach(x=>patchP(x.id,{eye:x.eye}));eyeImp=null;render();toast(`안약 ${n}종 주문 기준을 맞추고, 다른 ${ex.length}종을 안약으로 옮겼어요`)}
 function eyeAct(pid,a){
   const p=P[pid];if(!p)return;const live=lotsOf(pid).filter(l=>days(l.exp)>=0),tch=()=>{if(Date.now()-(p.chk||0)>6e4)patchP(pid,{chk:Date.now()})};
   if(a==='m'){if(!live.length){say(`${p.name}: 뺄 재고가 없어요`);return}const l=live[0],g=changeLot(l.id,-1,'adj');tch();render();toast(`${p.name} −1 · ${short(l.exp)} 기한분에서 뺐어요`,G[g].grp);return}
