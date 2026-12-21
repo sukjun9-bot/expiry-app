@@ -185,6 +185,8 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 </main>
 
 <style>
+.lchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.lchips button{min-height:36px;padding:4px 12px;border-radius:18px;font-size:14px}.lchips button[aria-pressed=true]{border:2px solid var(--acc);color:var(--acc);font-weight:700}
+.lchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.lchips button{min-height:36px;padding:4px 12px;border-radius:18px;font-size:14px}.lchips button[aria-pressed=true]{border:2px solid var(--acc);color:var(--acc);font-weight:700}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .sheet.on{display:flex}
 .pan{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:92vh;overflow:auto}
@@ -291,9 +293,9 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <p class="sub">미개봉(안 뜯은) 새 상자가 이 수 이하가 되면 '주문 필요'로 표시됩니다. 예: 1이면 마지막 한 상자가 남았을 때, 0이면 새 상자가 0개일 때 알림. 만료된 상자는 세지 않아요. 알림이 필요 없는 약은 위 칸을 켜세요.</p>
   <div class="g2">
    <div><label for="pOpenD">개봉 후 사용기한(일)</label><input id="pOpenD" type="number" inputmode="numeric" min="0" placeholder="예: 28"></div>
-   <div><label for="pLoc">쓰는 곳 기타 위치(지도에 없을 때만 글로)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"></div>
+   <div><label for="pLoc">쓰는 곳 기타 위치(지도에 없을 때만 글로)</label><input id="pLoc" list="locs" placeholder="예: 냉장고"><div class="lchips" id="pLocChips"></div></div>
   </div>
-  <label for="pSto">새 상자 보관 기타 위치(지도에 없을 때만 글로)</label><input id="pSto" list="locs" placeholder="예: 3번 창고">
+  <label for="pSto">새 상자 보관 기타 위치(지도에 없을 때만 글로)</label><input id="pSto" list="locs" placeholder="예: 3번 창고"><div class="lchips" id="pStoChips"></div>
   <p class="sub">쓰는 곳과 새 상자 보관 위치는 아래 지도에서 칸을 눌러 고르세요. 지도에 없는 장소만 여기에 적으면 돼요. 지도에서 칸을 고르면 여기 글은 쓰이지 않아요.</p>
   <datalist id="locs"></datalist>
   </details>
@@ -903,12 +905,18 @@ const EYEG={drop:'점안액',cold:'냉장 점안액',oint:'안연고'};
 function setEye(v){document.querySelectorAll('#pEye button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));$('pEyeD').hidden=!v}
 const eyeVal=()=>{const b=document.querySelector('#pEye button[aria-pressed=true]');return b?b.dataset.v:''};
 const radioVal=()=>document.querySelector('#pMode [aria-pressed=true]').dataset.v;
+/* 기타 위치: 이미 쓰인 장소·자주 쓰는 장소를 눌러서 고르기(다시 누르면 지움) */
+const LOCDEF=['냉장고','냉동고','상온 창고','서랍'];
+function locChips(){[['pLoc','pLocChips'],['pSto','pStoChips']].forEach(([i,c])=>{
+  const used=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))],list=[...new Set([...LOCDEF,...used])],cur=$(i).value.trim();
+  $(c).innerHTML=list.map(l=>`<button type="button" data-lc="${esc(l)}" aria-pressed="${l===cur}">${esc(l)}</button>`).join('')})}
+[['pLoc','pLocChips'],['pSto','pStoChips']].forEach(([i,c])=>{$(c).addEventListener('click',e=>{const b=e.target.closest('[data-lc]');if(!b)return;$(i).value=$(i).value.trim()===b.dataset.lc?'':b.dataset.lc;locChips()});$(i).addEventListener('input',locChips)});
 function openP(pid,code){
   editPid=pid;pendCode=code;const p=pid?P[pid]:{};editSnap=pid?clean(P[pid]):null;
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
-  $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
+  $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';locChips();$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
   $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   $('pKit').checked=!!p.kit;$('pPackD').value=p.packDays||'';$('pPer').value=p.per||1;$('pLis').value=lisOf(p).join(', ');$('pKitBox').hidden=!p.kit;$('pPill').checked=!!p.pill;$('pPillPer').value=p.pill?(p.per||1):1;$('pPillBox').hidden=!p.pill;$('pRx').value=rxOf(p).join(', ');setEye(p.eye||'');$('pCat').value=p.cat||'';$('pOrdU').value=p.ordUnit||'';
