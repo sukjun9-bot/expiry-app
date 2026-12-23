@@ -257,7 +257,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <div class="cnt"><input id="pCnt" type="number" inputmode="numeric" min="1"><div class="chips" id="pCntC"></div></div>
   <div class="hint" id="pCntH"></div>
   <div id="pKitBox" hidden>
-   <label>어떤 검사에 쓰는 키트인가요 (누르면 선택 · 여러 개 가능)</label><div class="lchips" id="pLisC"></div>
+   <label>어떤 검사에 쓰는 키트인가요 (누르면 선택 · 여러 개 가능)</label><div class="lchips" id="pLisC"></div><div class="hint" id="pLisW"></div>
    <label for="pPackD">팩 유효일 (개봉 후 이 일수가 지나면 폐기 · 혈액가스 키트 21 · 해당 없으면 비워 두세요)</label><input id="pPackD" type="number" inputmode="numeric" min="1" placeholder="예: 21">
    <details style="margin-top:8px"><summary>목록에 없는 LIS 항목 직접 적기</summary><input id="pLis" autocomplete="off" placeholder="예: NX700|BUN-PS, NX700|GPT-PS"></details>
   </div>
@@ -1107,11 +1107,18 @@ function setKind(v,user){document.querySelectorAll('#pKind button').forEach(b=>b
   if(v==='kit')drawLis()}
 /* LIS 에 실제로 들어오는 검사 항목(서버 PC 기록으로 확인한 이름). 전해질 Na·K·Cl 은 슬라이드 한 장이라 하나로, BUN/CRE 같은 계산값은 키트를 안 써서 뺐어요 */
 const LISN={'NX700|BUN-PS':'BUN','NX700|CRE-PS':'CREA','NX700|ALP-PS':'ALP','NX700|GPT-PS':'ALT(GPT)','NX700|GOT-PS':'AST(GOT)','NX700|GGT-PS':'GGT','NX700|IP-PS':'IP(인)','NX700|Ca-PS':'Ca','NX700|ALB-PS':'ALB','NX700|TP-PS':'TP','NX700|GLU-PS':'GLU','NX700|TCHO-PS':'T-CHO','NX700|TG-PS':'TG','NX700|TBIL-PS':'T-BIL','NX700|cCRP-PS':'CRP(개)','NX700|CPK-PS':'CPK','NX700|vLIP-PS':'LIPA','NX700|vAMY-PS':'AMYL','NX700|NH3-PS':'NH3','NX700|Na-PS':'Na·K·Cl','ISMART|run':'i-Smart 혈액가스·전해질','BC2800|run':'CBC (BC-2800)','AU10V|v-T4':'T4','AU10V|v-COR':'코르티솔','ANIKO|canine_cPL':'cPL(개 췌장염)','ANIKO|feline_fPL':'fPL(고양이 췌장염)','ANIKO|feline_fSAA':'fSAA','ANIKO|canine_cNT-proBNP':'NT-proBNP(개)','ANIKO|feline_fNT-proBNP':'NT-proBNP(고양이)','ANIKO|canine_SDMA':'SDMA(개)','ANIKO|feline_SDMA':'SDMA(고양이)'};
+/* 2026-12-06~23 LIS 기록에서 가장 바빴던 7일 동안 쓴 개수. 키트를 처음 만들 때 주문 기준으로 미리 넣어요(고칠 수 있어요) */
+const LISW={'NX700|BUN-PS':36,'NX700|CRE-PS':31,'NX700|IP-PS':28,'NX700|ALP-PS':27,'NX700|Ca-PS':26,'NX700|GPT-PS':25,'NX700|GOT-PS':19,'NX700|GGT-PS':19,'NX700|ALB-PS':18,'NX700|cCRP-PS':15,'NX700|TCHO-PS':11,'NX700|TG-PS':10,'NX700|TBIL-PS':9,'NX700|TP-PS':8,'NX700|GLU-PS':8,'NX700|vLIP-PS':2,'NX700|vAMY-PS':2,'NX700|CPK-PS':2,'NX700|NH3-PS':1,'NX700|Na-PS':1,'BC2800|run':23,'AU10V|v-T4':5,'AU10V|v-COR':5,'ANIKO|canine_cPL':4,'ANIKO|feline_fPL':4,'ANIKO|feline_fSAA':3,'ANIKO|feline_fNT-proBNP':3,'ANIKO|canine_cNT-proBNP':2,'ANIKO|feline_SDMA':2,'ANIKO|canine_SDMA':1};
+/* 혈액가스: 한 팩 100개·21일(원장님 확인). 열린 팩은 21일이 지나면 버리니까, 안 뜯은 새 팩이 없으면(100개 이하) 바로 주문 */
+const LISP={'ISMART|run':{per:100,packDays:21,min:100}};
+let autoMin='';
 const LISCALC=/^NX700\|(GLOB|GLB|[A-Za-z]+_[A-Za-z]+)$/;   // 계산으로 나오는 값(BUN/CRE·GOT/GPT·ALB/GLB·Na/K·GLOB)
 const lisLab=k=>LISN[k]||String(k).replace('|',' · ');
 const lisSel=()=>$('pLis').value.split(',').map(kk).filter(Boolean);
 function drawLis(){const s=lisSel(),own={};Object.entries(P).forEach(([id,p])=>{if(id!==editPid)lisOf(p).forEach(k=>own[k]=p.name)});
-  $('pLisC').innerHTML=[...new Set([...Object.keys(LISN),...unkList(),...s])].map(k=>`<button type="button" data-lk="${esc(k)}" aria-pressed="${s.includes(k)}"${own[k]?` style="opacity:.45" title="${esc(own[k])}에 연결됨"`:''}>${esc(lisLab(k))}</button>`).join('')}
+  $('pLisC').innerHTML=[...new Set([...Object.keys(LISN),...unkList(),...s])].map(k=>`<button type="button" data-lk="${esc(k)}" aria-pressed="${s.includes(k)}"${own[k]?` style="opacity:.45" title="${esc(own[k])}에 연결됨"`:''}>${esc(lisLab(k))}</button>`).join('');
+  const w=s.reduce((n,k)=>n+(LISW[k]||0),0),put=!editPid&&w&&!s.some(k=>LISP[k])&&(['0','1',''].includes($('pMin').value)||$('pMin').value===autoMin);if(put)$('pMin').value=autoMin=String(w);else if(!w&&autoMin&&$('pMin').value===autoMin){$('pMin').value=0;autoMin=''}
+  $('pLisW').textContent=w?`📊 12/6~23 기록에서 가장 바쁜 한 주에 ${w}개를 썼어요${put?` · 주문 기준을 ${w}개로 넣어 뒀어요(관리 설정에서 고쳐요)`:''}`:s.some(k=>LISP[k])?'🩸 열린 팩은 21일이 지나면 버리니까, 안 뜯은 새 팩이 없으면(100개 이하) 주문 알림이 떠요':''}
 /* 이 약에 붙은 바코드들 */
 let addTo=null;
 function renderCodes(){const el=$('pCodes'),p=editPid&&P[editPid];if(!p){el.hidden=true;return}el.hidden=false;const u=countsIn(p)?un(p):'알';
@@ -1131,7 +1138,7 @@ function openP(pid,code,opt){
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
   $('pName').value=p.name||(pInf&&pInf.name)||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
   $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';locChips();$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
-  $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
+  autoMin='';$('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
   $('pPackD').value=p.packDays||'';$('pLis').value=lisOf(p).join(', ');setKind(p.kit?'kit':p.pill?'pill':'');$('pCnt').value=(pid?perOf(p):p.per||(pInf&&pInf.per))||'';$('pCntH').textContent=!pid&&pInf&&pInf.per?`표준코드 목록에서 채웠어요${pInf.pack?' ('+pInf.pack+')':''} · 상자 글자와 맞는지 확인하세요`:'';$('pRx').value=rxOf(p).join(', ');setEye(p.eye||'');$('pCat').value=p.cat||'';$('pOrdU').value=p.ordUnit||'';
   if(!pid&&pInf&&pInf.co)$('pCode').textContent+=` · ${pInf.co}`;
@@ -1313,14 +1320,14 @@ function openUnk(){const ks=unkList();if(!ks.length){closeAll();return}
   $('kSub').textContent=`검사 항목 "${lisLab(kKey)}" 이(가) ${n}번 왔어요 (남은 ${ks.length}개). 어떤 키트를 쓴 건가요?`;
   const kits=Object.keys(P).filter(k=>P[k].kit).sort((a,b)=>String(P[a].name).localeCompare(String(P[b].name),'ko'));
   $('kSel').innerHTML='<option value="">+ 새 키트로 등록</option>'+kits.map(k=>`<option value="${esc(k)}">${esc(P[k].name)}</option>`).join('');
-  $('kName').value=LISN[kKey]?`${LISN[kKey]} ${/^NX700/.test(kKey)?'슬라이드':'키트'}`:'';$('kPer').value=1;$('kMin').value=0;$('kNew').hidden=false;
+  $('kName').value=LISN[kKey]?`${LISN[kKey]} ${/^NX700/.test(kKey)?'슬라이드':'키트'}`:'';$('kPer').value=(LISP[kKey]||{}).per||1;$('kMin').value=(LISP[kKey]||{}).min||LISW[kKey]||0;$('kNew').hidden=false;
   $('kSheet').classList.add('on');setTimeout(()=>{if($('kSheet').classList.contains('on'))$('kName').focus()},60)}
 $('kitUnk').addEventListener('click',openUnk);
 $('kSel').addEventListener('change',()=>{$('kNew').hidden=!!$('kSel').value});
 $('kf').addEventListener('submit',e=>{e.preventDefault();const key=kk(kKey);let pid=$('kSel').value,name='';
   if(!pid){name=$('kName').value.trim();if(!name){$('kName').focus();return}
     const min=Math.max(0,+$('kMin').value||0);pid=rid('p');
-    put('products',pid,{name,mode:'scan',unit:'개',kit:true,per:Math.max(1,Math.floor(+$('kPer').value)||1),min,noOrd:!(min>0),created:Date.now(),lis:{[key]:1}});
+    put('products',pid,{name,mode:'scan',unit:'개',kit:true,per:Math.max(1,Math.floor(+$('kPer').value)||1),min,noOrd:!(min>0),created:Date.now(),lis:{[key]:1},...(LISP[key]?{packDays:LISP[key].packDays}:{})});
   }else{const p=P[pid];name=p.name;p.lis={...(p.lis||{}),[key]:1};enq('PATCH',pathOf('products',pid)+'/lis',{[key]:1})}
   enq('DELETE','core/kitunk/'+key);if(T.kitunk)delete T.kitunk[kKey];
   closeAll();render();say(`${name} · LIS 항목 ${key} 연결됨`);
@@ -1584,7 +1591,7 @@ $('mapBox').addEventListener('click',e=>{const mc=e.target.closest('[data-mc]');
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const cn=e.target.closest('[data-cnt]');if(cn){openCnt(cn.dataset.cnt);return}
-  const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:{name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0}});return}
+  const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:{name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0,...(LISP[k]||{})}});return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
   const ei=e.target.closest('[data-eimp]');if(ei){const v=ei.dataset.eimp;if(v==='open')eyeImp=eyeMatch();else if(v==='go'){eyeApply();return}else eyeImp=null;render();return}
   const ey=e.target.closest('[data-ey]');if(ey){eyeAct(ey.dataset.pid,ey.dataset.ey);return}
