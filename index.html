@@ -1195,11 +1195,11 @@ $('list').addEventListener('click',e=>{
 });
 /* 안약 주문 기준표(시트 사진 기준). 재고 개수는 건드리지 않고 구분·주문 기준·최소 단위만 맞춘다 */
 const EYESHEET=[
-['아이리스','drop',6,10],['쿠알론','drop',2,2],['브로낙','drop',2,2],['오큐프록스','drop',10,10],['트로나','drop',10,10],['쿠아렌','drop',10,10],['무로128','drop',3,3],['맥시트롤','drop',5,10],['브리모니딘','drop',0,1],
+['아이리스','drop',6,10],['쿠알론','drop',2,2,'큐알론'],['브로낙','drop',2,2],['오큐프록스','drop',10,10],['트로나','drop',10,10],['쿠아렌','drop',10,10,'큐아렌'],['무로128','drop',3,3,'뮤로128'],['맥시트롤','drop',5,10],['브리모니딘','drop',0,1],
 ['아줍트','drop',0,1,'아좁트,아즙트,아즐트'],['잘라탄','drop',2,2,'젤라탄'],['미드린피','drop',1,2,'미드린-p'],['아트로핀','drop',0,1],['코솝','drop',5,5],['프레드포르테','drop',0,2],['크라비트','drop',3,3],['오큐카르핀','drop',1,1],['오큐메토론','drop',1,1],['가리유니','drop',3,2],
-['오큐플리틴','cold',1,2],['알가인','cold',0,1],
-['포러스','oint',5,3,'포리스'],['오큐프록스','oint',3,2],['리포직','oint',5,10],['옵티실드','oint',3,3,'올티실드'],['디젠타','oint',1,2]];
-const nz=t=>String(t||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[\s\-_.]/g,'');
+['오큐플리틴','cold',1,2,'오큐플리딘'],['알가인','cold',0,1,'알카인'],
+['포러스','oint',5,3,'포리스'],['오큐프록스','oint',3,2],['리포직','oint',5,10],['옵티실드','oint',3,3,'올티실드'],['디젠타','oint',1,2,'디겐타']];
+const nz=t=>String(t||'').toLowerCase().replace(/[()（）]/g,'').replace(/[\s\-_.]/g,'');
 function eyeMatch(){
   const ids=Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit),dup=new Set(EYESHEET.map(r=>r[0]).filter((n,i,a)=>a.indexOf(n)!==i));
   const ok=[],none=[],ask2=[];
@@ -1207,6 +1207,7 @@ function eyeMatch(){
     const keys=[n].concat(al?al.split(','):[]).map(nz);
     let c=ids.filter(id=>{const p=P[id],hay=[nz(p.name),nz(p.alias)];return keys.some(k=>k&&hay.some(h=>h&&(h.includes(k)||(h.length>=2&&k.includes(h)))))});
     if(dup.has(n)){const yk=id=>/연고/.test(String(P[id].name)+String(P[id].alias||''));c=c.filter(id=>eye==='oint'?yk(id):!yk(id))}
+    if(c.length>1&&!dup.has(n)){const yk2=id=>/연고/.test(String(P[id].name)+String(P[id].alias||'')),w=c.filter(id=>eye==='oint'?yk2(id):!yk2(id));if(w.length===1)c=w}
     if(c.length>1){const ex=c.filter(id=>keys.includes(nz(P[id].name)));if(ex.length===1)c=ex}
     if(c.length===1)ok.push({id:c[0],n,eye,min,unit});
     else if(c.length>1)ask2.push({n,names:c.map(id=>P[id].name)});
