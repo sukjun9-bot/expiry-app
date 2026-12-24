@@ -723,7 +723,7 @@ async function connect(){
   let t;try{t=await auTok()}catch(e){setStore('로그인하지 못했어요. 인터넷 연결을 확인하세요.',true);esT=setTimeout(connect,5000);return}
   ES=new EventSource(`${BASE}/core.json?auth=${encodeURIComponent(t)}`);
   ES.addEventListener('put',e=>{const d=JSON.parse(e.data);evMark(parts(d.path).join('/'));setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false)});
-  ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);evMark(base.join('/'));for(const k in (d.data||{}))setAt(base.concat(k),d.data[k]);syncAll()});
+  ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);for(const k in (d.data||{})){const q=base.concat(parts(k));evMark(q.join('/'));setAt(q,d.data[k])}syncAll()});   // 서버 PC가 여러 칸을 한 번에 쓰면 열쇠가 lots/…/qty 처럼 길게 와요
   ES.addEventListener('auth_revoked',()=>{AU.tok=null;connect()});
   ES.addEventListener('cancel',()=>setStore(BADROOM,true));
   ES.onerror=async()=>{
@@ -1031,13 +1031,24 @@ function changeLot(lid,delta,type,grp,extra){
   put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{}),...codeLog(extra?.code)});
   return gid;
 }
+/* 처방 자동 차감 취소. 한 처방의 약 하나가 기한별로 여러 줄일 수 있고 소수 알은 모아 두기 때문에(rxAcc, 알의 100배) 묶음째 계산해요.
+   재고×100 − 모아 둔 알 이, 그때 서버 PC가 바꾼 만큼(rxE, 없으면 rxU) 도로 늘면 원래대로예요. 그사이 다른 처방이 나갔어도 맞아요. 재고가 모자랐던 처방은 실제로 뺀 만큼만 돌아와요 */
+const RXBY='처방 자동',rxLogs=grp=>Object.keys(G).filter(k=>G[k]&&G[k].grp===grp&&G[k].by===RXBY).sort();
+function rxBack(grp){const h=G[grp],ks=rxLogs(grp).filter(k=>!G[k].undone);if(!h||!ks.length)return null;const p=P[h.pid]||{},b={};let n=0;
+  for(const k of ks){const g=G[k],q=Math.max(0,-(+g.d||0));n+=q;const id=L[g.lid]?g.lid:(lotsOf(h.pid)[0]||{}).id;if(id)b[id]=(b[id]||0)+q}
+  let acc=(+p.rxAcc||0)+n*100-(+(h.rxE??h.rxU)||0),more=acc<0?Math.ceil(-acc/100):-Math.floor(acc/100);acc+=more*100;
+  for(const id of Object.keys(b)){if(more>=0)break;const t=Math.min(b[id],-more);b[id]-=t;more+=t}
+  if(more>0){const id=Object.keys(b)[0];if(id)b[id]+=more}
+  return {h,ks,b,acc,n:Object.values(b).reduce((x,y)=>x+y,0)}}
+function undoRx(grp){const r=rxBack(grp);if(!r){say('이 기록은 여기서 취소할 수 없어요. 약을 눌러 개수를 맞춰 주세요');return}
+  const {h,ks,b,acc}=r;for(const id in b)if(b[id])inc('lots',id,b[id],null);
+  if(P[h.pid]){patchP(h.pid,{rxAcc:acc});if(r.n>0&&P[h.pid].ordAt&&!stat(h.pid).ord&&!pendOrd(P[h.pid]))clrOrd(h.pid)}
+  ks.forEach(k=>put('logs',k,{...G[k],undone:true,undoneBy:me||'',undoneAt:Date.now()}))}
 function undoLog(gid){
-  const g=G[gid];if(!g||g.undone)return;
+  const g=G[gid];if(!g||g.undone)return;if(g.by===RXBY){undoRx(g.grp||gid);return}
   const l=L[g.lid];
   if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=!g.sn?null:g.type==='open'?((l.osn||[]).includes(g.sn)?{osn:l.osn.filter(x=>x!==g.sn)}:null):(l.serials||[]).includes(g.sn)?{serials:l.serials.filter(x=>x!==g.sn)}:null;
-    let ra=0;if(g.rxU&&P[g.pid]){const na=(+P[g.pid].rxAcc||0)+Math.max(0,-g.d)*100-g.rxU,k=Math.floor(na/100);ra=k;patchP(g.pid,{rxAcc:na-k*100})}  /* 처방 취소: 모아 둔 소수 알도 같이 되돌려요 */
-    const d2=ra?Math.max(d+ra,-Math.max(0,l.qty||0)):d;
-    if(d2||sp)inc('lots',g.lid,d2,sp);if(d2&&(g.type==='in'||g.type==='dis')&&days(l.exp)>=0)ckIn(g.pid,d2);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||(!stat(g.pid).ord&&!pendOrd(P[g.pid]))))clrOrd(g.pid)}
+    if(d||sp)inc('lots',g.lid,d,sp);if(d&&(g.type==='in'||g.type==='dis')&&days(l.exp)>=0)ckIn(g.pid,d);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||(!stat(g.pid).ord&&!pendOrd(P[g.pid]))))clrOrd(g.pid)}
   if(g.type==='open'&&'pa' in g&&P[g.pid]&&P[g.pid].openAt===g.t)patchP(g.pid,{openAt:g.pa||null});   // 새 통 열기 취소: 앞 통 날짜로
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
@@ -1195,12 +1206,12 @@ function cardAct(e){const sp=e.target.closest('.oe [data-spot]');if(sp){opMove(s
   toast(`${p.name} 확인했어요${r.d?` · ${qTxt(p,x.tot)} → ${qTxt(p,n)}`:''}${y.need?' · 주문 필요에 올렸어요':''}`,r.d?r.grp:null);return true}
 const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-adj'],dis:['폐기','k-dis'],conv:['단위 변경','k-adj'],merge:['약 합치기','k-adj']};
 async function renderLog(){
-  const rows=Object.entries(G).filter(([,g])=>g&&g.t&&g.type!=='scan').sort((a,b)=>b[1].t-a[1].t).slice(0,200);
+  const rows=Object.entries(G).filter(([id,g])=>g&&g.t&&g.type!=='scan'&&!(g.by===RXBY&&g.grp!==id&&G[g.grp])).sort((a,b)=>b[1].t-a[1].t).slice(0,200);
   const ids=[...new Set(rows.flatMap(([,g])=>[g.by,g.undoneBy]).filter(id=>id&&!(id in NAMES)&&!/ 자동$/.test(id)))];
   const nm=id=>id?(NAMES[id]||id):'';
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
-  $('list').innerHTML=rows.length?rows.map(([id,g])=>{const [lab,k]=TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'||g.type==='conv'?`${g.from}→${g.to}`:g.type==='merge'?'':g.type==='open'&&!g.d?(g.rxU?'':'새 통'):(g.d>0?'+':'')+g.d;
-    return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)}${g.exp?' · 기한 '+esc(short(g.exp)):''}${g.lt?' · 로트 '+esc(g.lt):''}${auto?' · '+(g.by==='처방 자동'?'💊 ':'')+esc(g.by):nm(g.by)?' · '+esc(nm(g.by)):''}${g.rxU?' · 처방 '+esc((g.rxU/100).toFixed(2).replace(/0$/,''))+'알':''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone||g.type==='conv'||g.type==='merge'?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
+  $('list').innerHTML=rows.length?rows.map(([id,g0])=>{const rx=g0.by===RXBY,ks=rx?rxLogs(id):[],g=ks.length>1?{...g0,d:ks.reduce((s,k)=>s+(+G[k].d||0),0)}:g0,[lab,k]=rx?['처방','k-open']:TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'||g.type==='conv'?`${g.from}→${g.to}`:g.type==='merge'?'':g.type==='open'&&!g.d?(g.rxU?'':'새 통'):(g.d>0?'+':'')+g.d;
+    return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)}${g.exp?' · 기한 '+esc(short(g.exp))+(ks.length>1?` 외 ${ks.length-1}`:''):''}${g.lt?' · 로트 '+esc(g.lt):''}${auto?' · '+(g.by==='처방 자동'?'💊 ':'')+esc(g.by):nm(g.by)?' · '+esc(nm(g.by)):''}${g.rxU?' · 처방 '+esc(+(g.rxU/100).toFixed(2))+'알':''}${+g.rxS>0?` · <b style="color:var(--red)">재고가 모자라 ${esc(g.rxS)}알은 못 뺐어요</b>`:''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone||g.type==='conv'||g.type==='merge'?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
     :'<div class="empty">아직 기록이 없습니다.</div>';
   if(ids.length&&user?.profiles){ids.forEach(i=>NAMES[i]='');try{const ps=await user.profiles(ids);ids.forEach(i=>NAMES[i]=ps?.[i]?.name||'');if(tab==='log')renderLog()}catch{}}
 }
@@ -1793,7 +1804,9 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)s
 let qT=0;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,150)});
 $('mapBox').addEventListener('click',e=>{const mc=e.target.closest('[data-mc]');if(mc){mapCat=mapCat===mc.dataset.mc?'':mc.dataset.mc;mapSel='';render();return}if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
 ['list','ckBox'].forEach(i=>$(i).addEventListener('click',e=>{if(cardAct(e))return;
-  const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
+  const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];if(g.by===RXBY){const r=rxBack(g.grp||u.dataset.undo),p=P[g.pid];if(!r||!p){undoLog(u.dataset.undo);return}const t=total(g.pid);
+    ask('이 처방 차감을 취소할까요?',`${g.name} · 처방 ${+((+g.rxU||0)/100).toFixed(2)}알. 지금 ${t}${un(p)} → ${t+r.n}${un(p)}${jo(un(p),'이','가')} 돼요.${+p.chk>+g.t?' 이 처방이 나간 뒤에 개수를 맞춘 적이 있어요. 그때 센 개수에 이미 들어 있으면 취소하지 마세요.':''}`,[['차감 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
+    ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const gt=e.target.closest('[data-goto]');if(gt){ckGo();return}
   const cn=e.target.closest('[data-cnt]');if(cn){openCnt(cn.dataset.cnt);return}
   const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:{name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0,...(LISP[k]||{})}});return}

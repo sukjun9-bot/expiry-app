@@ -18,6 +18,8 @@ const srv=http.createServer((q,res)=>{
     if(u.startsWith('/__cfg')){cfg={...{sse:0,resp:0,fail:null},...JSON.parse(body)};return json(res,1)}
     if(u.startsWith('/__log')){const l=LOG;if(body==='clear')LOG=[];return json(res,l)}
     if(u.startsWith('/__ext')){const {m,p,v}=JSON.parse(body),pp=['expiry','testroom'].concat(p.split('/'));  // 다른 기기·서버 PC가 쓴 것처럼
+      if(m==='MULTI'){const R={};for(const k in v){const q=['expiry','testroom'].concat(k.split('/')),r=v[k]===null?null:sv(v[k],get(q));set(q,r);R[k]=r}   // 여러 칸 한 번에: 소식은 core 를 보는 쪽에 긴 열쇠 그대로
+        for(const e of ES){const b=e.p.slice(2).join('/')+'/',d={};for(const k in R)if(k.startsWith(b))d[k.slice(b.length)]=R[k];if(Object.keys(d).length)e.res.write(`event: patch\ndata: ${JSON.stringify({path:'/',data:d})}\n\n`)}return json(res,1)}
       if(m==='PATCH'){const c=get(pp)||{},r=sv(v,c);set(pp,{...c,...r});send('patch',pp,r)}else{set(pp,m==='DELETE'?null:sv(v,get(pp)));send('put',pp,clone(get(pp)))}return json(res,1)}
     if(u.includes('accounts:signUp'))return json(res,{localId:'U1',idToken:'TOK',refreshToken:'RT',expiresIn:'3600'});
     if(u.includes('/v1/token'))return json(res,{user_id:'U1',id_token:'TOK',refresh_token:'RT',expires_in:'3600'});
