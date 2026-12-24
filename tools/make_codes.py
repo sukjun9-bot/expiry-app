@@ -12,7 +12,7 @@
 import csv, io, json, os, re, sys, datetime
 
 COL = {'name': '한글상품명', 'co': '업체명', 'spec': '약품규격', 'qty': '제품총수량', 'form': '제형구분', 'pack': '포장형태',
-       'code': '표준코드', 'cancel': '취소일자', 'atc': 'ATC코드'}
+       'code': '표준코드', 'cancel': '취소일자', 'atc': '국제표준코드'}
 
 
 def read(path):
