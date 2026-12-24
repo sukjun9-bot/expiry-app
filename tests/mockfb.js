@@ -28,7 +28,7 @@ const srv=http.createServer((q,res)=>{
       if(seg.some(k=>BAD.test(k))){LOG.push({m:q.method,u,bad:1});return json(res,{error:'Invalid path'},400)}
       const P=new URLSearchParams(qs||'');LOG.push({m:q.method,p:seg.slice(2).join('/'),b:body.length,body:body.slice(0,400),q:qs&&qs.replace(/auth=[^&]*&?/,'')});
       if(q.method==='GET'){
-        if((q.headers.accept||'').includes('event-stream')){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','access-control-allow-origin':'*'});res.write(`event: put\ndata: ${JSON.stringify({path:'/',data:clone(get(seg))})}\n\n`);const e={p:seg,res};ES.push(e);q.on('close',()=>{ES=ES.filter(x=>x!==e)});return}
+        if((q.headers.accept||'').includes('event-stream')){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','access-control-allow-origin':'*'});res.write(`event: put\ndata: ${JSON.stringify({path:'/',data:clone(get(seg))})}\n\n`);const e={p:seg,res};ES.push(e);res.on('close',()=>{ES=ES.filter(x=>x!==e)});return}
         let o=clone(get(seg));
         if(o&&P.get('orderBy')==='"$key"'){let ks=Object.keys(o).sort();const s=P.get('startAt'),e=P.get('endAt');if(s)ks=ks.filter(k=>k>=JSON.parse(s));if(e)ks=ks.filter(k=>k<=JSON.parse(e));const n=+P.get('limitToLast')||0;if(n)ks=ks.slice(-n);o=Object.fromEntries(ks.map(k=>[k,o[k]]))}
         LOG[LOG.length-1].r=JSON.stringify(o||null).length;return setTimeout(()=>json(res,o),cfg.resp)}
