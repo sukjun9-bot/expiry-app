@@ -32,7 +32,7 @@
 `name alias gtin codes mode(scan|count) solo(정기 확인) lvl lvlMin pct unit min max noOrd chk chkDays warn openDays loc spot stoLoc stoSpot cat eye ordAt ordQty ordGot kit pill per lis rx rxAcc packDays openAt openExp openLot created`
 - `codes/<바코드> = {per: 한 통 수량, n: 묶음이면 안에 든 통 수, nm: 표준코드 이름, atc, t}` — 약 하나에 포장(30정·100정)·묶음 상자 바코드가 여러 개 붙어요. 첫 바코드는 예전처럼 `gtin`에도 있어요.
 - `per`는 낱알·키트가 아니어도 적어 둘 수 있어요(처방 연결 때 미리 뜨게). **`per`가 있다고 낱알 약인 건 아니에요** → `countsIn(p)`(= `pill` 또는 `kit`)로 확인하세요.
-상자: `lots/<id> = {pid, exp, lot, qty, serials[](입고한 일련번호), osn[](개봉한 일련번호), md(제조일)}`
+상자: `lots/<id> = {pid, exp, lot, qty, serials[](입고한 일련번호), osn[](개봉한 일련번호), md(제조일), inAt(마지막 입고 시각)}`
 기록: `logs/<id> = {t,type(in|open|adj|dis|conv 단위 변경|merge 합치기),pid,lid,d,from,to,name,exp,grp,by,sn,undone…, raw(바코드 원문, ␝=칸 구분자), g(상품번호), lt(제조번호), md(제조일), pa(앞 통 연 날짜)}`
 - 기록 열쇠 앞 글자: `g`+소문자 = 앱, `gR` = 처방 자동, `gL` = LIS 자동(서버 PC), `c` = 약으로 이어지지 않은 바코드(설명서 QR 등, 기록 탭에는 안 나옴). 줄 세우는 순서가 달라서 `fetchLogs`가 세 갈래로 나눠 받아요. **한 번에 `limitToLast`로 받으면 자동 기록이 안 보여요.**
 - `kitunk`·`rxunk`의 `ign:1` = 다시 묻지 않기.
@@ -69,7 +69,10 @@
   - 세는 법과 켜는 법은 케어 노트 저장소 `docs/server-pc.md`의 '검사 시약·키트 재고 차감'을 보세요. **실재고를 세어 넣기 전에는 `dry`를 끄지 않아요**
 - 안약관리: 시트 기준 불러오기(구분·주문 기준만), −/+ 실재고
 - 처방 약 연결: 처방 이름 칸, 낱알 단위, 처방 자동 기록·취소 (케어 노트 저장소 `docs/handoff.md` 5-2 참고)
-- 📊 약 현황 구글 시트 보내기(주소·비밀 글자는 기기에만 저장)
+- **📊 정리표·규칙**(첫 화면 단추): 약 분류표(분류별, 새로 들어온 약·미분류 모아 보기, 그 자리에서 분류 고르기) · 검사 시약표(사용량 많은 순, 하루 평균·며칠분·[등록]) · 직원용 규칙. 앱의 지금 값으로 바로 그려서 따로 만들 필요가 없어요
+  - 엑셀 파일(CSV) · 시트에 붙여넣기용 복사 · 구글 시트로 보내기(약 현황, 검사 시약 두 장). 보내는 주소·비밀 글자는 기기에만, 시트 여는 주소는 `core/cfg/sheet`에 둬서 다른 기기에서도 열려요
+  - 시약 사용량은 `LISU`(2026-12-06~23, 18일 기록). 자동 차감 기록(`gL`)이 7일 넘게 쌓이면 최근 30일 실제 기록으로 바뀌어요
+  - 규칙 글은 `rpRule()`에 있어요. **운영 규칙이 바뀌면 여기도 같이 고쳐요**
 - 기타 위치 버튼으로 고르기
 
 ## 5. 시험 방법
