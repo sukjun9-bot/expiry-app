@@ -33,7 +33,7 @@ def gtin(d13):
 def g14(ind,d13):
     b=str(ind)+d13[:12];x=sum(int(c)*(1 if i%2 else 3) for i,c in enumerate(b));return b+str((10-x%10)%10)
 GS='\x1d';now=int(time.time()*1000)
-HOOK="window.__t={P,L,G,Z,STF,stat,lotsOf,total,readCode,gs1,handleRaw,render,setMode,setTab,syncAll,changeLot,openP,ask,openCnt,catOf,kinOf,sameName,rxScore,qTxt,unitsOf,perOf,convUnit,mergeP,findCode,verChk};window.__q=()=>Q.length;window.__T=()=>T;"
+HOOK="window.__t={P,L,G,Z,STF,stat,lotsOf,total,readCode,gs1,handleRaw,render,setMode,setTab,syncAll,changeLot,openP,ask,openCnt,catOf,kinOf,sameName,rxScore,qTxt,unitsOf,perOf,convUnit,mergeP,findCode,verChk,ckRate,ckUsed,setCount,undoGroup,undoLog};window.__q=()=>Q.length;window.__T=()=>T;"
 a=App(ROOT,hook=HOOK);pg=a.pg;bad=0
 def ck(n,ok,x=''):
     global bad
