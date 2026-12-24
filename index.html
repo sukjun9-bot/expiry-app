@@ -172,7 +172,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 #qCh{margin:6px 0 2px}#qCh button{min-height:40px;padding:0 12px;font-weight:700}#qCh button.no{border:2px solid var(--org);color:var(--org)}#qCh button.no::after,#qCh [data-q=kit]::after,#qCh [data-q=eye]::after{content:''}
 .quick .g2{grid-template-columns:minmax(0,1fr)}.quick .qr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}.quick .qr label{margin:0;font-weight:700}.quick .qr .stp{width:190px;flex:none}
 #qMin{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr 1.35fr;gap:5px}#qMin button{min-width:0;min-height:42px;padding:0 2px;font-weight:700;font-size:14px}#qMin button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}#qMinB label,.quick #pLocL{font-weight:700;margin:12px 0 5px}.quick #pLocL span{font-weight:400;color:var(--mut);font-size:13px;margin-left:4px}
-.quick .room{gap:4px;margin-bottom:4px}.quick .zw h4{margin:2px 0 1px}.quick .zW .cell{min-height:27px}.quick .zM .cell{min-height:26px}.quick .zF .cell{min-height:80px}.quick .zB{grid-auto-rows:25px}.quick .zT .cell{min-height:30px}.quick .ctr{height:3px;margin:2px 0}.quick .cell{font-size:12px;flex-direction:row;gap:4px}.quick .zF .cell{flex-direction:column}.quick .czs{margin:0;gap:4px 8px}.quick .czs .cell{min-height:27px}
+.quick #pTgt{margin:0 0 6px}.quick #pTgt button{min-height:44px;padding:3px 10px;font-size:14px;font-weight:700}.quick .room{gap:4px;margin-bottom:4px}.quick .zw h4{margin:2px 0 1px}.quick .zW .cell{min-height:27px}.quick .zM .cell{min-height:26px}.quick .zF .cell{min-height:80px}.quick .zB{grid-auto-rows:25px}.quick .zT .cell{min-height:30px}.quick .ctr{height:3px;margin:2px 0}.quick .cell{font-size:12px;flex-direction:row;gap:4px}.quick .zF .cell{flex-direction:column}.quick .czs{margin:0;gap:4px 8px}.quick .czs .cell{min-height:27px}
 .qlk{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}.qlk button{border:0;background:none;padding:0;min-height:40px;height:auto;font-size:14px;font-weight:700;color:var(--acc);text-align:start}.qlk small{font-weight:400;color:var(--mut)}
 .quick .acts{position:sticky;bottom:-22px;margin:8px -16px -22px;padding:10px 16px 14px;background:var(--bg);border-top:1px solid var(--line);z-index:2;flex-wrap:nowrap}.quick .acts [data-close]{flex:none}.quick #pOk{min-height:50px;font-size:17px;font-weight:700;padding:0 6px}.quick #pOk.wait{background:var(--card);border-color:var(--line);color:var(--ink)}
 .oe{margin:4px 0 8px}.oe .radio button{min-height:44px;font-size:14px;padding:4px 10px}.oe .room{margin-top:8px}
@@ -321,13 +321,13 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   </div>
   <div id="qMinB" hidden><label id="qMinL"></label><div id="qMin"></div></div>
   <label id="pLocL">자리 <span class="sub">— '쓰는 곳'이나 '새 상자 보관'을 고르고, 지도에서 칸을 누르세요</span></label>
-  <div class="radio q0" id="pTgt">
-   <button type="button" data-tgt="use" aria-pressed="true">쓰는 곳 (개봉한 약 자리)<small id="useLab"></small></button>
-   <button type="button" data-tgt="sto" aria-pressed="false">새 상자 보관<small id="stoLab"></small></button>
+  <div class="radio" id="pTgt">
+   <button type="button" data-tgt="use" aria-pressed="true">쓰는 곳<span class="q0"> (개봉한 약 자리)</span><small id="useLab"></small></button>
+   <button type="button" data-tgt="sto" aria-pressed="false"><span id="stoT">새 상자 보관</span><small id="stoLab"></small></button>
   </div>
   <div id="pSug"></div>
   <div id="pMap"></div>
-  <div class="qlk" id="qLk" hidden><button type="button" id="qSto"></button><button type="button" id="qMore">더 적기 <small>다른 이름 · 분류 · 안약 · 정기 확인</small></button></div>
+  <div class="qlk" id="qLk" hidden><button type="button" id="qMore">더 적기 <small>다른 이름 · 분류 · 안약 · 정기 확인</small></button></div>
   <details id="pMore">
   <summary>관리 설정 (다른 이름·주문 알림·임박 기준)</summary>
   <label for="pAlias">다른 이름(영어·성분명·별명, 검색용)</label>
@@ -1159,7 +1159,7 @@ function opCard(x){const p=x.p,id=esc(x.id),u=un(p),l=locOf(p),s=stoOf(p),live=x
   const info=[`${countsIn(p)?'남은':'안 뜯은'} ${qTxt(p,x.tot)}`,live[0]?`기한 ${short(live[0].exp)}${live.length>1?` 외 ${live.length-1}`:''}`:'',x.expd?`기한 지난 ${x.expd}${u}`:''].filter(Boolean).join(' · ');
   const cat=catOf(p),sg=opMv==='use'&&!p.kit&&cat!=='미분류'?spotCats(cat,x.id):[];
   const where=opMv?`<div class="oe"><div class="radio"><button type="button" data-opmv="use" aria-pressed="${opMv==='use'}">쓰는 곳<small>${esc(l||'아직 없음')}</small></button><button type="button" data-opmv="sto" aria-pressed="${opMv==='sto'}">새 ${esc(b)} 보관<small>${esc(s||'쓰는 곳과 같음')}</small></button></div><p class="wy" style="margin:8px 0 0">옮길 칸을 누르면 바로 바뀌어요.${sg.length?sg[0][0]===p.spot?` 지금 칸이 ${esc(cat)}${jo(cat,'이','가')} 가장 많은 칸이에요.`:` ${esc(cat)}${jo(cat,'은','는')} 주로 <b>${esc(SPOT[sg[0][0]].l)}</b>에 있어요.`:''}</p>${mapHTML(p.spot,catInf(cat,sg,p.spot),false,p.stoSpot)}<button type="button" data-opmv="" style="width:100%">안 바꾸고 닫기</button></div>`
-    :`<div class="ol">${l&&!SPOT[p.spot]&&!SPOT[p.stoSpot]?'':`<button type="button" class="mb" data-opmv="use" aria-label="${esc(p.name)} 자리 바꾸기">${mmHTML(p.spot,p.stoSpot)}</button>`}<div class="ot"><b>${esc(l||'아직 자리가 없어요')}</b>${s?`<small><i></i>새 ${esc(b)}: ${esc(s)}</small>`:''}<button type="button" data-opmv="use">${l?'자리 바꾸기':'자리 정하기'}</button><div class="mi"><span>주문 기준<br><b>${x.off?'없음':mn?esc(mn)+esc(u):'다 쓰면'}</b></span><button type="button" data-opmin="${id}">바꾸기</button></div></div></div>`;
+    :`<div class="ol">${l&&!SPOT[p.spot]&&!SPOT[p.stoSpot]?'':`<button type="button" class="mb" data-opmv="use" aria-label="${esc(p.name)} 자리 바꾸기">${mmHTML(p.spot,p.stoSpot)}</button>`}<div class="ot"><b>${esc(l||'아직 자리가 없어요')}</b>${s?`<small><i></i>새 ${esc(b)} 보관: ${esc(s)}</small>`:l?`<small>새 ${esc(b)} 보관: 같은 칸</small>`:''}<button type="button" data-opmv="use">${l?'자리 바꾸기':'자리 정하기'}</button><div class="mi"><span>주문 기준<br><b>${x.off?'없음':mn?esc(mn)+esc(u):'다 쓰면'}</b></span><button type="button" data-opmin="${id}">바꾸기</button></div></div></div>`;
   const ac=[x.ck==='in'?`<button type="button" data-ckn="${id}">아직 안 왔어요</button>`:'',x.need||x.ordd?`<button type="button" class="${x.need?'pri':''}" data-ordq="${id}">${x.ordd?'주문 취소':'주문함'}</button>`:'',`<button type="button" class="${x.ordd?'pri':''}" data-opin="${id}">입고</button>`,
     p.packDays?`<button type="button" data-kopen="${id}">새 팩 열기</button>`:'',packDue(x)?`<button type="button" data-kdis="${id}">남은 ${packLeft(x)}개 폐기</button>`:'',x.expd?`<button type="button" class="del" data-opdis="${id}">지난 것 폐기</button>`:'',`<button type="button" data-opd="${id}">자세히</button>`].filter(Boolean);
   return `<div class="ckc op c-${x.need?'need':x.ck?'ck':x.c}" data-op="${id}"><button type="button" class="oh" data-opx="${id}" aria-expanded="true"><span><b>${esc(p.name)}</b>${ordTags(x)}${x.ck?'<span class="tag t-ck">재고 확인 필요</span>':''}</span><span class="cl">접기</span></button><p class="wy">${esc(info)}${x.ck?'<br>'+esc(ckWhy(x)):''}</p>${where}${opMv?'':cntRows(x,!!x.ck&&x.ck!=='in')+`<div class="go" style="--n:${ac.length===4?2:Math.min(3,ac.length)}">${ac.join('')}</div>`}</div>`}
@@ -1305,7 +1305,7 @@ function openP(pid,code,opt){
    바코드로 채워진 것(이름·기한·한 통 수량)은 누르면 고치는 단추로 접어 두고, 사람이 정할 것(몇 통 · 몇 통 남으면 주문 · 어디에)만 보여요.
    [더 적기]를 누르거나 검사 키트를 고르면 예전처럼 전부 보여요 */
 let quick=false,qMn=1,qNmE=false,qEye=true;   // qMn: 고른 주문 기준(통·상자 수), '' = 알림 없음, null = 직접 적음 · qNmE: 이름을 고치는 중
-function quickSet(on){quick=!!on;qMn=1;qNmE=false;qEye=true;$('pf').classList.toggle('quick',quick);['qMinB','qLk','qCh'].forEach(i=>$(i).hidden=!quick);if(!quick){$('pf').classList.remove('named');$('qNm').hidden=true;$('pLocL').innerHTML='자리 <span class="sub">— \'쓰는 곳\'이나 \'새 상자 보관\'을 고르고, 지도에서 칸을 누르세요</span>'}drawPMap();drawSug()}
+function quickSet(on){quick=!!on;qMn=1;qNmE=false;qEye=true;$('pf').classList.toggle('quick',quick);['qMinB','qLk','qCh'].forEach(i=>$(i).hidden=!quick);if(!quick){$('pf').classList.remove('named');$('stoT').textContent='새 상자 보관';$('qNm').hidden=true;$('pLocL').innerHTML='자리 <span class="sub">— \'쓰는 곳\'이나 \'새 상자 보관\'을 고르고, 지도에서 칸을 누르세요</span>'}drawPMap();drawSug()}
 /* 받침에 맞는 조사: jo('상자','이','가') → 가 */
 const jo=(w,a,b)=>{const c=String(w).charCodeAt(String(w).length-1)-0xAC00;return c>=0&&c<11172&&c%28?a:b};
 const qU=()=>kindVal()?'통':$('pUnit').value.trim()||'상자';
@@ -1316,8 +1316,8 @@ function qDraw(){$('pOk').textContent=editPid?'저장':'등록';$('pOk').classLi
   $('qCh').innerHTML=[[ex?`기한 ${ex.slice(2).replace(/-/g,'.')}`:'기한 고르기','exp',!ex],[n?`한 통 ${n}알`:'한 통에 몇 알','per',k==='pill'&&!n],[k==='pill'?'알로 세기':`${u}${jo(u,'으로','로')} 세기`,'kind'],...(ey?[[(qEye?'✓ ':'')+'안약관리에 넣기','eye']]:[]),...(pendCode&&!pInf&&!k&&!ey?[['검사 키트예요','kit']]:[])].map(([t,d,no])=>`<button type="button" data-q="${d}" class="${no?'no':''}">${esc(t)}</button>`).join('');
   $('pQtyL').textContent=`들어온 ${u} 수`;$('qMinL').textContent=k?`몇 ${u} 남으면 주문할까요?`:`안 뜯은 ${u}${jo(u,'이','가')} 몇 개 남으면 주문할까요?`;
   $('qMin').innerHTML=[[0,'다 쓰면'],[1,1+u],[2,2+u],[3,3+u],[5,5+u],['','안 알림']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${v===qMn}">${esc(t)}</button>`).join('');
-  $('pLocL').innerHTML=pTgt==='sto'?`새 ${esc(u)}${jo(u,'은','는')} 어디에 보관할까요?`:`어디에 둘까요?${l.length?`<span>${esc(c)}${jo(c,'은','는')} 주로 ${esc(SPOT[l[0][0]].l)}</span>`:''}`;
-  $('qSto').textContent=pTgt==='sto'?'같은 곳에 둬요':pStoSpot&&pStoSpot!==pSpot?`새 ${u}: ${SPOT[pStoSpot]?.l||''}`:`새 ${u}${jo(u,'은','는')} 다른 곳에 둬요`;
+  $('pLocL').innerHTML=pTgt==='sto'?`새 ${esc(u)}${jo(u,'은','는')} 어디에 보관할까요?<span>쓰는 곳과 같으면 안 눌러도 돼요</span>`:`어디에 둘까요?${l.length?`<span>${esc(c)}${jo(c,'은','는')} 주로 ${esc(SPOT[l[0][0]].l)}</span>`:''}`;
+  $('stoT').textContent=`새 ${u} 보관`;
   $('pOk').textContent=pSpot&&SPOT[pSpot]?`${SPOT[pSpot].l}에 등록`:$('pLoc').value.trim()?`${$('pLoc').value.trim()}에 등록`:'자리 없이 등록';$('pOk').classList.toggle('wait',!pSpot&&!$('pLoc').value.trim())}
 /* 한 통 수량 묻기(등록 카드). 낱알로 셀 때는 꼭 있어야 해요 */
 function qPer(then){askNum({t:'한 통에 몇 알 들어 있나요?',p:$('pName').value.trim()||'상자에 적힌 수량이에요',def:$('pCnt').value,chips:CNTS,unit:'알',btn:'확인',ok:n=>{$('pCnt').value=n;$('pCntH').textContent='';qDraw();then&&then()}})}
@@ -1325,7 +1325,6 @@ $('qNm').onclick=()=>{qNmE=true;qDraw();$('pName').focus()};$('pName').addEventL
 $('qCh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset.q;if(d==='exp')dpOpen('pExp','pHint');else if(d==='per')qPer();else if(d==='kit'){setKind('kit',true);quickSet(false);bunShow()}else if(d==='eye'){qEye=!qEye;drawSug()}
   else ask('어떻게 셀까요?','처음에 정해 두면 돼요. 나중에 [자세히]에서 바꿔도 재고가 같이 바뀌어요.',[[`${$('pUnit').value.trim()||'상자·병'}${jo($('pUnit').value.trim()||'상자·병','으로','로')} 세기 · 새로 열 때 [개봉]을 찍어요`,'',()=>{setKind('',true);qDraw();bunShow()}],['알로 세기 · 처방이 나가면 자동으로 빠져요 (준비 중)','',()=>{setKind('pill',true);bunShow();if(+$('pCnt').value>0)qDraw();else qPer()}],['검사 키트 · 검사 결과가 오면 자동으로 빠져요','',()=>{setKind('kit',true);quickSet(false);bunShow()}]])});
 $('qMin').addEventListener('click',e=>{const b=e.target.closest('button');if(b){qMn=b.dataset.v===''?'':+b.dataset.v;qDraw()}});
-$('qSto').onclick=()=>{if(pTgt==='sto'){pTgt='use';pStoSpot=''}else pTgt='sto';drawPMap()};
 $('pf').addEventListener('keydown',e=>{if(quick&&e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
 $('qMore').onclick=()=>{quickSet(false);$('pMore').open=true;$('pSheet').firstElementChild.scrollTop=0};
 $('pMin').addEventListener('input',()=>{qMn=null});['pCnt','pUnit','pLoc'].forEach(i=>$(i).addEventListener('input',qDraw));
@@ -1375,7 +1374,7 @@ function drawPMap(){const c=pCat();$('pMap').innerHTML=mapHTML(pSpot,quick&&c!==
 $('pTgt').addEventListener('click',e=>{const b=e.target.closest('[data-tgt]');if(!b)return;pTgt=b.dataset.tgt;drawPMap()});
 $('pMap').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');if(!b)return;const id=b.dataset.spot;
   if(pTgt==='sto')pStoSpot=(pStoSpot===id||pSpot===id)?'':id;else pSpot=pSpot===id?'':id;
-  if(quick&&pTgt==='sto')pTgt='use';drawPMap()});
+  drawPMap()});
 function renderLots(){
   const el=$('pLots');if(!editPid){el.hidden=true;return}
   el.hidden=false;const ls=lotsOf(editPid);
