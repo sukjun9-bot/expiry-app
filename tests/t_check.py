@@ -24,8 +24,8 @@ d=mk(b=2);d['core']['products']['pB']['cq']=12;start('in',d);x=st('pB');ck('  10
 d=mk();d['core']['products']['pB'].pop('cq');start('in',d);ck('기준값이 없는 옛 약은 갑자기 안 뜸',st('pB')=={**st('pB'),'used':0,'ck':'','need':False});a.log('clear');a.js("()=>window.__t.render()");pg.wait_for_timeout(200);ck('  앱을 열기만 해서는 아무것도 저장 안 함',not [l for l in a.log() if l['m']!='GET'],a.log())
 # --- 화면 ---
 d=mk(q=150);d['core']['products']['pA']['stoLoc']='상온 창고';start('in',d);ck('첫 화면 숫자 칸: 재고 확인 필요 1',tx('nCk')=='1' and '재고 확인 필요' in tx('band'),tx('band'));ck('  약 목록에도 꼬리표',pg.locator('#list .t-ck').count()==1)
-pg.click('#band [data-f=ck]');pg.wait_for_timeout(150);t=tx('ckBox');ck('  누르면 확인 카드(이유·자리·통 수·열린 통)','4.5통 썼어요' in t and '벽 선반 왼쪽 2단' in t and '보관: 상온 창고' in t and '안 뜯은 통' in t and '절반' in t and '맞아요' in t,t)
-ck('  정기 확인 약이 없으면 지도는 안 보임',pg.is_hidden('#mapBox'));ck('  짐작한 값이 미리 채워짐(150 − 오차 → 1통 + 조금)',pg.inner_text('#ckBox .ln1 b')=='1' and pg.inner_text('#ckBox .gg [aria-pressed=true]')=='¼',t)
+pg.click('#band [data-f=ck]');pg.wait_for_timeout(150);t=tx('ckBox');ck('  누르면 확인 카드(이유·자리·통 수·열린 통)','450알(4.5통) 썼어요. 기록은 150알인데 실제는 114알쯤' in t and '주문 기준 100알' in t and '벽 선반 왼쪽 2단' in t and '보관: 상온 창고' in t and '안 뜯은 통' in t and '절반' in t and '맞아요' in t,t)
+ck('  정기 확인 약이 없으면 지도는 안 보임',pg.is_hidden('#mapBox'));ck('  짐작한 값이 미리 채워짐(150 − 오차 → 1통 + 조금)',pg.inner_text('#ckBox .ln1 b')=='1' and pg.inner_text('#ckBox .gg [aria-pressed=true]').split()==['¼','25알'],t)
 pg.click('[data-ckk=pA]');a.idle();c=C();p=c['products']['pA'];q=c['lots']['l1']['qty'];ck('[맞아요] 한 번: 짐작한 값으로 맞추고 카드가 사라짐',q==114 and p['cq']==114 and p['ci']==0 and p['chk']>now-1000 and pg.locator('.ckc').count()==0,(q,p));ck('  오차율은 그대로(배운 값 = 8%)',abs(a.js("()=>window.__t.ckRate(window.__t.P.pA)")-.08)<.002);ck('  기록에 실사 조정',[g['type'] for g in a.get()['logs'].values()]==['adj'])
 ck('  다시 확인 필요가 안 뜨고, 확인할 약 없음 안내',st('pA')['ck']=='' and '지금 확인할 약이 없어요' in tx('ckBox') and tx('nCk')=='0')
 pg.locator('#toastU').click();a.idle();p=C()['products']['pA'];ck('  [되돌리기]: 개수도 확인 필요도 전으로',C()['lots']['l1']['qty']==150 and p['cq']==600 and st('pA')['ck']=='near',p)
@@ -42,6 +42,10 @@ d=mk(q=150)
 for i in range(7):d['core']['products'][f'x{i}']={**d['core']['products']['pA'],'name':f'시험약{i}'};d['core']['lots'][f'x{i}']={'pid':f'x{i}','exp':'2027-05-31','lot':'','qty':150}
 start('in',d);a.js("()=>window.__t.setTab('chk')");pg.wait_for_timeout(100);ck('한 번에 5개까지만 보여 줌',pg.locator('.ckc').count()==5 and '나머지 3개' in tx('ckBox') and tx('nCk')=='8');pg.click('[data-ckall]');ck('  더 보기',pg.locator('.ckc').count()==8)
 a.js("()=>window.__t.setTab('order')");pg.wait_for_timeout(100);ck('주문 탭 맨 위에서 먼저 보라고 안내','재고 확인 필요 8개' in tx('list'));pg.click('[data-goto=chk]');ck('  [보기] → 확인 카드',pg.locator('.ckc').count()==5)
+def g_of(t,per=100):
+    start('in',mk({'per':per,'chk':None,'cq':None,'ci':None},q=t));a.js("()=>window.__t.setTab('chk')");pg.wait_for_timeout(80);return pg.inner_text('#ckBox .ln1 b')+' '+pg.inner_text('#ckBox .gg [aria-pressed=true]').split('\n')[0]
+ck('눈대중 구간(100알 통): 12알까지 거의 없음 · 13알부터 ¼ · 38알부터 절반 · 63알부터 ¾ · 88알부터 가득',[g_of(t) for t in (112,113,137,138,162,163,187,188,199)]==['1 거의 없음','1 ¼','1 ¼','1 절반','1 절반','1 ¾','1 ¾','1 가득','1 가득'],[g_of(t) for t in (112,113,137,138,162,163,187,188,199)])
+ck('  30알 통은 3알까지 거의 없음',[g_of(t,30) for t in (33,34)]==['1 거의 없음','1 ¼']);ck('  눌렀을 때 적히는 알 수가 보임','8알' in tx('ckBox') and '15알' in tx('ckBox') and '30알' in tx('ckBox'),tx('ckBox'))
 # --- 쓴 양이 안 틀어지나 ---
 start('in',mk(q=400));a.js("()=>{const t=window.__t;t.changeLot('l1',100,'in')}");a.idle();p=C()['products']['pA'];ck('입고는 쓴 양에 안 들어감',p['ci']==100 and st('pA')['used']==200,p);gid=[k for k,g in a.get()['logs'].items() if g['type']=='in'][0];a.js("g=>window.__t.undoLog(g)",gid);a.idle();ck('  입고를 취소해도 그대로',C()['products']['pA']['ci']==0 and st('pA')['used']==200,C()['products']['pA'])
 a.js("()=>window.__t.changeLot('l1',-100,'dis')");a.idle();ck('폐기도 쓴 양이 아님',st('pA')['used']==200 and C()['products']['pA']['ci']==-100,C()['products']['pA'])
