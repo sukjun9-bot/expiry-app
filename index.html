@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#646b78,#9aa0b4);--line:light-dark(#e3e5ea,#2a2e42);--card:light-dark(#f4f5f8,#171a2a);--acc:light-dark(#1d2bd8,#7d87ff);--red:light-dark(#d4202c,#ff6b6b);--org:light-dark(#d86a00,#ffa94d);--yel:light-dark(#a07c00,#ffd43b);--ok:light-dark(#2b8a3e,#69db7c);--mode:#1d2bd8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-body.open{--mode:#d9480f}
+body.open{--mode:#d9480f}body.info{--mode:#0b7285}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -40,7 +40,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .top{background:var(--mode);color:#fff;padding:16px 0 18px;transition:background .2s}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .top h1{font-size:clamp(22px,5vw,30px);line-height:1.1;margin:0;font-weight:900}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.22);border-radius:14px;padding:4px;gap:4px;margin-bottom:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:rgba(0,0,0,.22);border-radius:14px;padding:4px;gap:4px;margin-bottom:12px}
 .seg button{border:0;background:transparent;color:#fff;font-weight:700;font-size:18px;min-height:52px;border-radius:10px}
 .seg button[aria-pressed=true]{background:#fff;color:var(--mode)}
 .scan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -48,6 +48,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .scan button{min-height:56px;background:#fff;color:var(--mode);border:0;font-weight:700}
 .row2{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .row2 button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}
+#camBox{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;background:#000}#camV{display:block;width:100%;height:min(42vh,360px);object-fit:cover}.camF{position:absolute;left:8%;right:8%;top:12%;bottom:30%;border:3px solid rgba(255,255,255,.85);border-radius:14px;pointer-events:none}.camB{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:rgba(0,0,0,.62)}.camB span{flex:1 1 150px;font-size:14px;font-weight:500}.camB button{min-height:40px;background:#fff;color:#14110f;border:0;font-weight:700}
 .msg{margin-top:10px;font-size:15px;min-height:1.5em;font-weight:500}
 </style>
 <header class="top">
@@ -56,16 +57,19 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
   <div class="seg" id="seg">
    <button data-m="in" aria-pressed="true">입고</button>
    <button data-m="open" aria-pressed="false">개봉</button>
+   <button data-m="info" aria-pressed="false">정보</button>
   </div>
   <form class="scan" id="scanForm">
    <input id="scanIn" autocomplete="off" placeholder="여기를 누르고 바코드 찍기" aria-label="바코드 입력">
    <button type="submit">확인</button>
   </form>
   <div class="row2">
-   <button type="button" id="photoBtn">사진으로 스캔</button>
+   <button type="button" id="camBtn">📷 카메라</button>
+   <button type="button" id="photoBtn">🖼 사진</button>
    <button type="button" id="manualBtn">바코드 없는 약 등록</button>
    <input type="file" id="photo" accept="image/*" capture="environment" hidden>
   </div>
+  <div id="camBox" hidden><video id="camV" playsinline muted></video><div class="camF"></div><div class="camB"><span id="camT"></span><button type="button" id="camAg" hidden>+ 같은 상자 하나 더</button><button type="button" id="camL" hidden aria-label="불 켜기">🔦</button><button type="button" id="camX">끄기</button></div></div>
   <div class="msg" id="msg" aria-live="polite"></div>
  </div>
 </header>
@@ -85,6 +89,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .note{font-size:13px;color:var(--mut);margin:0 0 10px}
 </style>
 <div id="warnStore" role="alert" hidden style="position:sticky;top:0;z-index:50;background:#c92a2a;color:#fff;padding:12px 16px;font-weight:700;font-size:15px;line-height:1.5">⚠ 공유 저장소에 연결되지 않았어요. 지금 등록·입고하는 내용은 새로고침하면 사라질 수 있어요. 등록을 멈추고, Claude에 로그인한 상태에서 이 링크를 다시 열어 주세요.</div>
+<button id="verBar" type="button" hidden style="width:100%;border:0;background:#1971c2;color:#fff;padding:12px 16px;font-weight:700;font-size:15px;text-align:left">🔄 앱이 새로 바뀌었어요 · 눌러서 새로고침</button>
 <button id="kitUnk" type="button" hidden style="width:100%;border:0;background:#e67700;color:#fff;padding:12px 16px;font-weight:700;font-size:15px;text-align:left"></button>
 <button id="rxUnk" type="button" hidden style="width:100%;border:0;background:#2b8a3e;color:#fff;padding:12px 16px;font-weight:700;font-size:15px;text-align:left"></button>
 <main class="wrap">
@@ -110,11 +115,35 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
  </div>
  <p class="note" id="store">저장소 연결 중…</p>
  <p class="note" id="qMsg" hidden></p>
- <p class="note"><button id="meBtn" type="button">👤 이름 정하기</button></p>
- <p class="note"><button id="scBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0"></button></p>
- <p class="note"><button id="tstBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">🔧 저장소 점검</button></p>
- <p class="note"><button id="shBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">📊 약 현황 구글 시트</button></p>
+ <p class="note" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button id="meBtn" type="button">👤 이름 정하기</button><button id="toolBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0" aria-expanded="false" aria-controls="toolBox">⚙ 설정·도구</button><button id="rpBtn" type="button" style="background:transparent;border:0;color:inherit;text-decoration:underline;font-size:14px;min-height:32px;padding:0">📊 정리표·규칙</button></p>
+ <div id="toolBox" class="tbx" hidden>
+  <button id="scBtn" type="button"></button>
+  <button id="perBtn" type="button">💊 한 통 수량 채우기<small>처방 차감에 쓰는 "한 통에 몇 알"을 한꺼번에 적어요</small></button>
+  <button id="dupBtn" type="button">🔁 같은 약 두 번 등록된 것 찾기<small>포장이 달라 따로 등록된 약을 하나로 합쳐요</small></button>
+  <button id="rcnBtn" type="button">🔎 최근 찍은 바코드 보기<small>바코드가 이상하게 읽힐 때 원문을 확인해요</small></button>
+  <button id="shBtn" type="button">📤 구글 시트로 보내기<small>약 분류표와 검사 시약표를 시트 두 장으로 보내요</small></button>
+  <button id="tstBtn" type="button">🔧 저장소 점검<small>저장·실시간 연결이 되는지 시험해요</small></button>
+ </div>
  <div id="nmBox" hidden></div>
+<style>
+#rpBox{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;overscroll-behavior:contain}
+.rpH{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0}
+.rpT{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--card);border-radius:12px;padding:4px;margin-top:8px}
+.rpT button{border:0;background:transparent;font-weight:700;min-height:42px;padding:0 4px}.rpT button[aria-selected=true]{background:var(--acc);color:#fff}
+.rpA{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.rpA button,.rpA a{min-height:38px;font-size:14px;padding:6px 12px}.rpA a{border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit}
+.rg{font-size:17px;margin:20px 0 2px;display:flex;align-items:baseline;gap:8px}.rg small{font-weight:400;color:var(--mut);font-size:13px}
+.rt{width:100%;border-collapse:collapse;font-size:15px}.rt th{font-size:12px;color:var(--mut);text-align:start;font-weight:500;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.rt td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}.rt td small{display:block;color:var(--mut);font-size:12.5px;line-height:1.45}.rt .r{text-align:end;white-space:nowrap}
+.rt th:first-child,.rt td:first-child{padding-left:0}.rt th:last-child,.rt td:last-child{padding-right:0}
+@media(max-width:759px){.rt.nh thead{display:none}}.rt .w{display:none}@media(min-width:760px){.rt .w{display:table-cell}.rt .n{display:none!important}}
+.ln{background:transparent;border:0;padding:0;min-height:0;font-weight:700;text-align:start;font-size:inherit}.rt select{min-height:36px;font-size:14px;padding:0 6px}.rt .go{min-height:34px;font-size:13px;padding:0 12px}
+.ru h3{font-size:17px;margin:22px 0 6px}.ru ul{margin:0;padding-left:20px}.ru li{margin:5px 0}.ru table{margin:6px 0}
+</style>
+<div id="rpBox" role="dialog" aria-modal="true" aria-labelledby="rpTt" hidden>
+ <div class="rpH"><div class="wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="rpTt" style="margin:0;font-size:20px">📊 정리표·규칙</h2><button type="button" id="rpX">닫기</button></div>
+  <div class="rpT" role="tablist"><button type="button" data-rp="drug" role="tab">약 분류표</button><button type="button" data-rp="kit" role="tab">검사 시약표</button><button type="button" data-rp="rule" role="tab">규칙</button></div></div></div>
+ <div class="wrap" id="rpB" style="padding-bottom:80px"></div>
+</div>
 
 <style>
 .list{display:grid;gap:8px;padding-bottom:60px}
@@ -131,6 +160,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .c-30>i{background:var(--org)}.c-30 .r b{color:var(--org)}
 .c-warn>i{background:var(--yel)}.c-warn .r b{color:var(--yel)}
 .c-none>i{background:var(--line)}
+.tbx{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:0 0 12px}.tbx button{text-align:start;height:auto;padding:10px 12px;font-weight:700;font-size:15px}.tbx small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
 .empty{text-align:center;color:var(--mut);padding:36px 10px;border:2px dashed var(--line);border-radius:14px}
 .eg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-bottom:60px}
 @media(min-width:560px){.eg{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
@@ -171,6 +201,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .cell b{font-size:13px;font-weight:900}
 .cell:disabled{background:#1d1f24;color:#777;cursor:default}
 .cell.s-exp{box-shadow:inset 0 -5px 0 var(--red)}.cell.s-30{box-shadow:inset 0 -5px 0 var(--org)}.cell.s-warn{box-shadow:inset 0 -5px 0 var(--yel)}
+.cell b i{font-style:normal;font-weight:700;font-size:10px;opacity:.9}.cell.dim{opacity:.32}.cell.hl{border-color:#ffd43b}
 .cell.on{border-color:#ffd43b;background:var(--acc);color:#fff}
 .cell.on2{border-color:#ffd43b;background:#2f9e44;color:#fff}.zC .cell.on2{background:#2f9e44;color:#fff}
 .czm .zw{margin:0}.zM .cell{min-height:44px;font-size:13px}#pTgt{margin:4px 0 8px}#pTgt [data-tgt=sto][aria-pressed=true]{border-color:#2f9e44;color:#2f9e44}
@@ -198,6 +229,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .hint{font-size:13px;color:var(--acc);margin-top:4px;min-height:1.2em}
 .radio{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .radio button[aria-pressed=true]{border:2px solid var(--acc);color:var(--acc);font-weight:700}
+.radio.r3{grid-template-columns:repeat(3,minmax(0,1fr))}.cnt{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:start}.cnt .chips button{min-height:44px;padding:0 10px}.sugp{border:1px dashed var(--acc);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}.sugp button{min-height:36px;font-size:14px;margin:6px 6px 0 0}
 .radio small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
 .radio button{height:auto;padding:8px;text-align:start}
 .sec{border-top:1px solid var(--line);margin-top:16px;padding-top:6px}
@@ -212,14 +244,15 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .acts .pri{flex:1}
 .col{flex-direction:column}.col button{width:100%}
 .del{color:var(--red)}
-details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--mut)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--mut)}summary::before{content:'▸';margin-right:7px}details[open]>summary::before{content:'▾'}
 .sg{position:relative}.sugl{position:absolute;left:0;right:0;top:100%;z-index:3;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto}
 .sugl button{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;height:auto;padding:8px 12px;font-weight:500}
 .sugl small{display:block;color:var(--mut);font-size:12px;font-weight:400}
 .sugl .mine{color:var(--acc)}
 .ai{width:100%;margin:2px 0 6px;border:2px dashed var(--acc);color:var(--acc);background:transparent;font-weight:700}
 .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:#14110f;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:none;gap:10px;align-items:center;z-index:10;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-.toast.on{display:flex}.toast span{flex:1;font-size:15px}
+.toast.on{display:flex}body:has(.sheet.on) .toast,body:has(#nmBox:not([hidden])) .toast{bottom:auto;top:12px;z-index:70}   /* 창이 열려 있으면 위로: 9초 동안 아래쪽 확인 단추를 가렸어요 */
+.toast span{flex:1;font-size:15px}
 .toast button{background:#fff;color:#14110f;border:0;font-weight:700}
 </style>
 
@@ -231,13 +264,30 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <button type="button" class="ai" data-ai="p" hidden>카메라로 상자 찍어 이름·기한 읽기</button>
   <input type="file" id="aiPhoto" accept="image/*" capture="environment" hidden>
   <div class="hint" id="aiHint"></div>
+  <div class="hint" id="pSame" hidden>이미 등록된 약이나 검사 키트면(묶음·다른 포장도), 이름을 2글자 쳐서 "병원에 등록된 약"을 고르세요. 바코드만 추가돼요.</div>
   <div class="sg"><input id="pName" required autocomplete="off" placeholder="약 이름 (2글자 이상 치면 후보가 떠요)"><div id="sug" class="sugl" hidden></div></div>
+  <div class="sec" id="pLots"></div>
+  <label>세는 방법</label>
+  <div class="radio r3" id="pKind">
+   <button type="button" data-v="" aria-pressed="true">상자·병<small>새로 열 때 개봉을 찍어요</small></button>
+   <button type="button" data-v="pill" aria-pressed="false">낱알<small>처방이 나가면 자동으로 빠져요</small></button>
+   <button type="button" data-v="kit" aria-pressed="false">검사 키트<small>검사 결과가 오면 자동으로 빠져요</small></button>
+  </div>
+  <label for="pCnt" id="pCntL">한 통에 몇 알</label>
+  <div class="cnt"><input id="pCnt" type="number" inputmode="numeric" min="1"><div class="chips" id="pCntC"></div></div>
+  <div class="hint" id="pCntH"></div>
+  <div id="pKitBox" hidden>
+   <label>어떤 검사에 쓰는 키트인가요 (누르면 선택 · 여러 개 가능)</label><div class="lchips" id="pLisC"></div><div class="hint" id="pLisW"></div>
+   <label for="pPackD">팩 유효일 (개봉 후 이 일수가 지나면 폐기 · 혈액가스 키트 21 · 해당 없으면 비워 두세요)</label><input id="pPackD" type="number" inputmode="numeric" min="1" placeholder="예: 21">
+   <details style="margin-top:8px"><summary>목록에 없는 LIS 항목 직접 적기</summary><input id="pLis" autocomplete="off" placeholder="예: NX700|BUN-PS, NX700|GPT-PS"></details>
+  </div>
   <div id="pFirst">
    <div class="g2">
     <div><label for="pExp">유통기한</label><input id="pExp" class="dp" readonly placeholder="눌러서 선택"></div>
-    <div><label for="pQty">상자 수</label><input id="pQty" type="number" inputmode="numeric" min="0" value="1"></div>
+    <div><label for="pQty" id="pQtyL">상자 수</label><input id="pQty" type="number" inputmode="numeric" min="0" value="1"></div>
    </div>
    <div class="hint" id="pHint"></div>
+   <div id="pBunB" hidden><label for="pBun">찍은 바코드 하나에 몇 개 들어 있나요 (낱개면 1)</label><div class="cnt"><input id="pBun" type="number" inputmode="numeric" min="1" value="1"><div class="chips" id="pBunC"><button type="button" data-n="1">낱개</button><button type="button" data-n="10">10개 묶음</button><button type="button" data-n="20">20개</button><button type="button" data-n="30">30개</button></div></div><div class="hint" id="pBunH"></div></div>
    <label for="pLot">로트(선택)</label><input id="pLot">
   </div>
   <details id="pMore">
@@ -264,17 +314,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    <button type="button" data-v="count" aria-pressed="false">실사로 관리<small>안 찍고 가끔 개수만 맞춤</small></button>
   </div>
   <label for="pUnit">세는 단위 (안약은 병, 연고는 통 등)</label><input id="pUnit" list="units" placeholder="상자" maxlength="6"><datalist id="units"><option value="상자"><option value="병"><option value="개"><option value="통"><option value="튜브"></datalist>
-  <label class="kitchk" style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input id="pPill" type="checkbox" style="width:auto"> 💊 낱알로 세기 (처방이 나가면 알 단위로 빠져요)</label>
-  <div id="pPillBox" hidden>
-   <label for="pPillPer">한 상자에 몇 알 들어 있나요</label><input id="pPillPer" type="number" inputmode="numeric" min="1" value="1">
-  </div>
   <label for="pRx">처방 이름 (처방전에 찍히는 이름 · 쉼표로 구분 · 새 처방 약 알림에서 자동으로 채워져요)</label><input id="pRx" autocomplete="off" placeholder="예: Cephalexin 500mg, Cefalexin 500mg">
-  <label class="kitchk" style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input id="pKit" type="checkbox" style="width:auto"> 검사 시약·키트 (낱개로 세고, LIS 결과가 오면 자동으로 빼요)</label>
-  <div id="pKitBox" hidden>
-   <label for="pPer">한 통에 몇 개 들어 있나요</label><input id="pPer" type="number" inputmode="numeric" min="1" value="1">
-   <label for="pPackD">팩 유효일 (개봉 후 이 일수가 지나면 폐기 · 혈액가스 키트 21 · 해당 없으면 비워 두세요)</label><input id="pPackD" type="number" inputmode="numeric" min="1" placeholder="예: 21">
-   <label for="pLis">LIS 항목 (쉼표로 구분 · 새 키트 알림에서 자동으로 채워져요)</label><input id="pLis" autocomplete="off" placeholder="예: NX700|BUN-PS, NX700|GPT-PS">
-  </div>
   <label>안약 구분 (안약 탭에 모아서 봐요)</label>
   <div class="radio" id="pEye">
    <button type="button" data-v="" aria-pressed="true">아니요<small>안약 아님</small></button>
@@ -304,8 +344,9 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    <button type="button" data-tgt="use" aria-pressed="true">쓰는 곳 (개봉한 약 자리)<small id="useLab"></small></button>
    <button type="button" data-tgt="sto" aria-pressed="false">새 상자 보관<small id="stoLab"></small></button>
   </div>
+  <div id="pSug"></div>
   <div id="pMap"></div>
-  <div class="sec" id="pLots"></div>
+  <div class="sec" id="pCodes"></div>
   <div class="acts">
    <button type="button" id="pDel" class="del" hidden>약 삭제</button>
    <button type="button" data-close>닫기</button>
@@ -317,16 +358,17 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
 <div class="sheet" id="iSheet" role="dialog" aria-modal="true" aria-labelledby="iTitle">
  <form class="pan" id="inf">
   <h2 id="iTitle"></h2>
-  <p class="sub">일반 바코드라 유통기한을 알 수 없어요. 상자에 적힌 기한을 고르거나 입력하세요.</p>
+  <p class="sub" id="iSub"></p>
   <div class="chips" id="iChips"></div>
   <button type="button" class="ai" data-ai="i" hidden>카메라로 상자 찍어 기한 읽기</button>
   <div class="hint" id="aiHintI"></div>
   <div class="g2">
    <div><label for="iExp">유통기한</label><input id="iExp" class="dp" readonly placeholder="눌러서 선택"></div>
-   <div><label for="iQty">상자 수</label><input id="iQty" type="number" inputmode="numeric" min="1" value="1"></div>
+   <div><label for="iQty" id="iQtyL">상자 수</label><input id="iQty" type="number" inputmode="numeric" min="1" value="1"></div>
   </div>
   <div class="hint" id="iHint"></div>
-  <div class="hint" id="iPerHint"></div>
+  <div id="iPerB" hidden><label for="iPer" id="iPerL">한 통에 몇 알</label><input id="iPer" type="number" inputmode="numeric" min="1"><div class="hint" id="iPerHint"></div></div>
+  <div class="nst g" id="iBun" hidden></div>
   <label for="iLot">로트(선택)</label><input id="iLot">
   <div class="acts"><button type="button" data-close>취소</button><button type="submit" class="pri">입고</button></div>
  </form>
@@ -358,6 +400,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
    </div>
   </div>
   <div class="acts"><button type="button" data-close>나중에</button><button type="submit" class="pri">연결</button></div>
+  <button type="button" id="kIgn" style="width:100%;margin-top:8px;font-size:14px">키트를 안 쓰는 항목이에요 (계산값 등 · 다시 안 물어봐요)</button>
  </form>
 </div>
 <div class="sheet" id="rSheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
@@ -368,12 +411,12 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
   <select id="rSel" size="6" style="width:100%"></select>
   <div id="rNew">
    <label for="rName">새 약 이름</label><input id="rName" autocomplete="off" maxlength="40">
-   <div class="g2">
-    <div><label for="rPer">한 상자에 몇 알</label><input id="rPer" type="number" inputmode="numeric" min="1" value="1"></div>
-    <div><label for="rMin">주문 기준(알 이하)</label><input id="rMin" type="number" inputmode="numeric" min="0" value="0"></div>
-   </div>
+   <label for="rMin">주문 기준 (이 알 수 이하면 알림)</label><input id="rMin" type="number" inputmode="numeric" min="0" value="0">
   </div>
+  <div id="rPillB"><label for="rPer" id="rPerL">한 통에 몇 알</label><div class="cnt"><input id="rPer" type="number" inputmode="numeric" min="1"><div class="chips" id="rPerC"></div></div><div class="hint" id="rHint"></div>
+   <label id="rConvB" style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="rConv" type="checkbox" checked style="width:auto;min-height:0"> <span id="rConvT">낱알로 세기로 바꾸기</span></label></div>
   <div class="acts"><button type="button" data-close>나중에</button><button type="submit" class="pri">연결</button></div>
+  <button type="button" id="rIgn" style="width:100%;margin-top:8px;font-size:14px">재고를 안 세는 항목이에요 (다시 안 물어봐요)</button>
  </form>
 </div>
 <div class="sheet" id="oSheet" role="dialog" aria-modal="true" aria-labelledby="oT">
@@ -387,8 +430,25 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}summary
  </div>
 </div>
 
+<style>
+.nf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}.nf dt{color:var(--mut);white-space:nowrap}.nf dd{margin:0;overflow-wrap:anywhere;font-weight:500}
+.nst{border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:700;font-size:15px;background:var(--card)}.nst.w{background:light-dark(#fff0e6,#40250f);color:var(--org)}.nst.r{background:light-dark(#ffe9e9,#401518);color:var(--red)}.nst.g{background:light-dark(#e6f7ea,#12331a);color:var(--ok)}
+.nq{font-size:24px;font-weight:900;margin:2px 0 6px}.nq small{font-size:14px;font-weight:500;color:var(--mut);margin-left:6px}
+.raw{font-family:ui-monospace,Consolas,monospace;font-size:12px;overflow-wrap:anywhere;color:var(--mut)}
+</style>
+<div class="sheet" id="nSheet" role="dialog" aria-labelledby="nTitle">
+ <div class="pan"><h2 id="nTitle"></h2><p class="sub" id="nSub"></p><div id="nBody"></div><div class="acts" id="nBtns"></div></div>
+</div>
+<div class="sheet" id="cSheet" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+ <form class="pan" id="cf"><h2 id="cTitle">개수 맞추기</h2><p class="sub" id="cSub"></p>
+  <div class="g2"><div><label for="cBox" id="cBoxL">실제 개수</label><input id="cBox" type="number" inputmode="numeric" min="0"></div>
+  <div id="cOneB"><label for="cOne" id="cOneL">열린 통에 남은 알</label><input id="cOne" type="number" inputmode="numeric" min="0" placeholder="0"></div></div>
+  <div id="cExpB" hidden><label for="cExp">유통기한</label><input id="cExp" class="dp" readonly placeholder="눌러서 선택"><div class="hint" id="cExpH"></div></div>
+  <p class="nst" id="cDiff"></p>
+  <div class="acts"><button type="button" data-close>취소</button><button type="submit" class="pri">이 개수로 맞추기</button></div></form>
+</div>
 <div class="sheet" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askT">
- <div class="pan"><h2 id="askT"></h2><p id="askP" class="sub"></p><div class="acts col" id="askBtns"></div></div>
+ <div class="pan"><h2 id="askT"></h2><p id="askP" class="sub"></p><div id="askNB" hidden><input id="askN" type="number" inputmode="numeric" min="1" aria-labelledby="askT"><div class="chips" id="askNC" style="margin-top:8px"></div></div><div class="acts col" id="askBtns"></div></div>
 </div>
 
 <style>
@@ -421,7 +481,7 @@ const P={},L={},G={},Z={};          // 약품, 로트(상자 묶음), 기록
 let db=null,user=null,me='',mode='in',tab='list',filter='',editPid=null,pendCode=null;
 const NAMES={};
 const LK='expiry-inv-v2';
-try{mode=localStorage.getItem(LK+'-mode')||'in'}catch{}
+try{mode=localStorage.getItem(LK+'-mode')||'in';if(!/^(in|open|info)$/.test(mode))mode='in'}catch{}
 
 /* ---------- 날짜 ---------- */
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
@@ -444,30 +504,74 @@ const days=e=>{const [y,m,d]=e.split('-').map(Number);return Math.round((new Dat
 const short=e=>e?e.slice(2,7).replace('-','.'):'';
 const dlab=n=>n<0?'만료':'D-'+n;
 
-/* ---------- 바코드 해석 (GS1 2D / 일반) ---------- */
-function gs1(raw){
-  let s=raw.replace(/^\](d2|C1|Q3|e0)/,'').replace(/[\r\n]/g,'');
-  if(/^\(\d{2}\)/.test(s))s=s.replace(/\((\d{2,4})\)/g,'\x1d$1').replace(/^\x1d/,'');
-  const fixed={'00':18,'01':14,'02':14,'11':6,'13':6,'15':6,'16':6,'17':6};
-  const o={};let i=0,n=0;
-  while(i<s.length&&n++<12){
-    if(s[i]==='\x1d'){i++;continue}
-    const ai=s.substr(i,2);
-    if(fixed[ai]){o[ai]=s.substr(i+2,fixed[ai]);i+=2+fixed[ai];continue}
-    if(ai==='10'||ai==='21'){i+=2;let j=s.indexOf('\x1d',i);if(j<0)j=s.length;o[ai]=s.slice(i,j);i=j;continue}
-    break;
-  }
-  if(!o['01'])return null;
-  if(o['10']&&!o['17']){const m=o['10'].match(/17(\d\d(0[1-9]|1[0-2])([0-2]\d|3[01]))/);if(m){const r=o['10'].slice(m.index+8);o['17']=m[1];o['10']=o['10'].slice(0,m.index);if(!o['21']&&r.startsWith('21'))o['21']=r.slice(2)}}
-  if(o['10']&&!o['21']&&!raw.includes('\x1d')){const k=o['10'].search(/21[A-Z0-9]{6,}$/);if(k>0){o['21']=o['10'].slice(k+2);o['10']=o['10'].slice(0,k)}}
-  return {gtin:o['01'],exp:o['17']?fromYYMMDD(o['17']):null,lot:o['10']||'',serial:o['21']||'',kind:'2D'};
+/* ---------- 바코드 해석 ----------
+   같은 바코드라도 리더기·자판 상태·사진에 따라 다르게 들어와요: 칸 구분자(GS)가 빠지거나 다른 글자로 바뀜, 한글 자판이면 로트 영문이 ㅁㅠㅊ 로, 전각 숫자, 앞에 붙는 ]d2 같은 기호.
+   여기서 한 모양으로 맞추고, 담긴 정보(상품번호·기한·제조일·로트·일련번호·수량)를 빠짐없이 꺼내요. 원문은 raw 로 함께 돌려줘서 기록에 남겨요. */
+const GSC='\x1d';
+const HJC='r,R,rt,s,sw,sg,e,E,f,fr,fa,fq,ft,fx,fv,fg,a,q,Q,qt,t,T,d,w,W,c,z,x,v,g'.split(','),HJV='k,o,i,O,j,p,u,P,h,hk,ho,hl,y,n,nj,np,nl,b,m,ml,l'.split(','),HJL='r,R,s,e,E,f,a,q,Q,t,T,d,w,W,c,z,x,v,g'.split(','),HJT=',r,R,rt,s,sw,sg,e,f,fr,fa,fq,ft,fx,fv,fg,a,q,qt,t,T,d,w,c,z,x,v,g'.split(',');
+/* 한글 자판 상태로 찍힌 글자를 영문 자판 글자로(대소문자는 알 수 없어 대문자로) */
+function unHan(s){return s.replace(/[\u3131-\u3163\uac00-\ud7a3]/g,ch=>{const c=ch.charCodeAt(0);
+  if(c<0x314f)return HJC[c-0x3131].toUpperCase();if(c<=0x3163)return HJV[c-0x314f].toUpperCase();
+  const n=c-0xac00;return (HJL[Math.floor(n/588)]+HJV[Math.floor(n%588/28)]+HJT[n%28]).toUpperCase()})}
+function normRaw(raw){
+  let s=String(raw||'').replace(/[\uff01-\uff5e]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/\u3000/g,' ');
+  s=s.replace(/<GS>|\{GS\}|\[GS\]|<FNC1>|\{FNC1\}|\\u001d|\\x1d|\^\]|\u241d|\u2194/gi,GSC).replace(/[\r\n\t\x04\x1e]/g,'').trim();
+  return s.replace(/^\][A-Za-z][0-9A-Za-z]/,'')}
+/* GS1 응용식별자: [식별자, 최대 길이, 길이 고정(뒤에 구분자 없음)] */
+const AI2={'00':18,'01':14,'02':14,'03':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2};
+function aiAt(s,i){
+  const a=s.substr(i,2);if(AI2[a])return [a,AI2[a],1];
+  if(a==='10'||a==='21'||a==='22')return [a,20,0];if(a==='30'||a==='37')return [a,8,0];if(/^9\d$/.test(a))return [a,90,0];
+  const b=s.substr(i,3);if(/^41[0-7]$/.test(b))return [b,13,1];if(/^(235|24[0-3]|25[0-5]|40[0-3]|42[0-7]|71[0-6])$/.test(b))return [b,30,0];
+  const c=s.substr(i,4);if(/^3[1-6]\d\d$/.test(c))return [c,6,1];if(/^(39[0-5]\d|70[0-4]\d|72[34]\d|43\d\d|8[012]\d\d)$/.test(c))return [c,90,0];
+  return null}
+const gtOk=g=>{if(!/^\d{14}$/.test(g||''))return false;let s=0;for(let i=0;i<13;i++)s+=(+g[i])*(i%2?1:3);return (10-s%10)%10===+g[13]};
+const expOk=v=>{const y=2000+ +v.slice(0,2),n=new Date().getFullYear();return !!fromYYMMDD(v)&&y>=n-8&&y<=n+12};
+/* 구분자가 제대로 온 경우: 그대로 읽는다 */
+function gsWalk(s){const o={};let i=0;
+  while(i<s.length){if(s[i]===GSC){i++;continue}
+    const a=aiAt(s,i);if(!a)break;i+=a[0].length;let v;
+    if(a[2]){v=s.substr(i,a[1]);if(v.length<a[1]||!/^\d+$/.test(v))break;i+=a[1]}
+    else{let j=s.indexOf(GSC,i);if(j<0)j=s.length;v=s.slice(i,j);i=j}
+    if(!(a[0] in o))o[a[0]]=v}
+  return o}
+/* 구분자가 빠진 경우: 나눌 수 있는 모든 방법 중 가장 그럴듯한 것(기한 날짜가 맞음 · 로트 4~10자 · 일련번호 8~20자 · 이미 아는 로트)을 고른다 */
+function gsGuess(s,lots){let best=null;
+  const sc1=(a,v)=>{const n=v.length;if(a==='10')return (lots&&lots.has(v.toUpperCase())?9:0)+(n>=4&&n<=10?2:n===3||n===11||n===12?1:n<3?-4:-(n-12));if(a==='21')return n>=8?3:n>=6?1:n>=4?-1:-4;return a==='30'||a==='37'?(/^\d{1,5}$/.test(v)?-1:-9):-2};
+  const go=(i,o,sc,d)=>{if(i>=s.length){if(!best||sc>best.sc)best={o,sc};return}
+    const a=aiAt(s,i);if(!a||a[0] in o||d>9)return;const st=i+a[0].length;
+    if(a[2]){const v=s.substr(st,a[1]);if(v.length<a[1]||!/^\d+$/.test(v)||(a[0]==='17'&&!expOk(v))||(/^1[1-6]$/.test(a[0])&&!fromYYMMDD(v)))return;go(st+a[1],{...o,[a[0]]:v},sc+(a[0]==='17'?6:1),d+1);return}
+    for(let j=st+1,e=Math.min(s.length,st+a[1]);j<=e;j++)if(j===s.length||/^(1[017]|21|30|37|91|240)/.test(s.slice(j,j+3)))go(j,{...o,[a[0]]:s.slice(st,j)},sc+sc1(a[0],s.slice(st,j)),d+1)};
+  go(0,{},0,0);return best&&best.o}
+/* GS1 웹 주소형 QR: https://…/01/상품번호/10/로트/21/일련번호?17=기한 */
+function gsLink(s){const m=/^https?:\/\/[^\s]+?\/01\/(\d{8,14})(\/[^?#\s]*)?(\?[^#\s]*)?/i.exec(s);if(!m)return null;const o={'01':m[1].padStart(14,'0')},add=(k,v)=>{if(/^\d{2,4}$/.test(k)&&v&&!(k in o))try{o[k]=decodeURIComponent(v)}catch{}};
+  const p=(m[2]||'').split('/').filter(Boolean);for(let i=0;i+1<p.length;i+=2)add(p[i],p[i+1]);(m[3]||'').slice(1).split('&').forEach(x=>{const [k,v]=x.split('=');add(k,v)});return o}
+function gs1(raw,lots){
+  let s=normRaw(raw),o=gsLink(s),guess=false;
+  if(!o){s=unHan(s);
+    if(/^\(\d{2,4}\)/.test(s))s=s.replace(/\((\d{2,4})\)/g,GSC+'$1');
+    s=s.replace(/^\x1d+/,'').replace(/ +/g,'');
+    if(!/^(0[0-3]\d{12,}|(1[0-7]|2[01])[0-9A-Z])/i.test(s))return null;
+    if(s.length>40&&s.length%2===0&&s.slice(0,s.length/2)===s.slice(s.length/2))s=s.slice(0,s.length/2);   // 두 번 연달아 붙어 들어온 경우
+    if(/[|~]/.test(s)&&!s.includes(GSC))s=s.replace(/[|~]/g,GSC);
+    const w=gsWalk(s);
+    if(s.replace(/\x1d+$/,'').includes(GSC))o=w;
+    else{o=gsGuess(s,lots)||w;guess=['10','21','22','240','91'].filter(k=>k in o).length>1}}
+  const g=o['01']||o['02'];if(!g){if(o['00'])return {gtin:'',sscc:o['00'],kind:'묶음 번호',bad:'sscc',exp:null,lot:'',serial:''};return null}
+  if(!gtOk(g)&&!/^\d{14}$/.test(g))return null;
+  const up=v=>(v||'').trim().toUpperCase();
+  return {gtin:g,exp:o['17']?fromYYMMDD(o['17']):o['15']?fromYYMMDD(o['15']):null,mfg:o['11']?fromYYMMDD(o['11']):null,lot:up(o['10']),serial:up(o['21']),cnt:+(o['37']||o['30'])||0,kind:'2D',guess,chk:gtOk(g),ai:o};
 }
-function readCode(raw){
-  raw=(raw||'').trim();if(!raw)return null;
-  const g=gs1(raw);if(g&&g.gtin.length===14)return g;
-  const d=raw.replace(/\s/g,'');
-  if(/^\d{8,14}$/.test(d))return {gtin:d.padStart(14,'0'),exp:null,lot:'',serial:'',kind:'일반'};
-  return {gtin:d.slice(0,40),exp:null,lot:'',serial:'',kind:'기타'};
+/* lots: 이 약에 이미 있는 로트들(구분자가 빠진 바코드를 나눌 때 참고) */
+function readCode(raw,lots){
+  const s0=normRaw(raw);if(!s0)return null;const keep=s0.replace(/\x1d/g,'\u241d').slice(0,200);
+  const g=gs1(raw,lots);if(g&&(g.bad||g.gtin.length===14)&&(g.bad||g.chk||g.exp||g.lot))return {...g,raw:keep};
+  if(/^(https?:|www\.)/i.test(s0))return {gtin:'',exp:null,lot:'',serial:'',kind:'QR',bad:'qr',raw:keep};
+  let d=unHan(s0).replace(/\s/g,'');const tw=/^(\d{12,14})\1$/.exec(d);if(tw)d=tw[1];
+  if(/^\d{8,14}$/.test(d)){let p=d.padStart(14,'0');
+    if(!gtOk(p)&&/^880\d{9}$/.test(d)){let t=0;for(let i=0;i<12;i++)t+=(+d[i])*(i%2?3:1);p='0'+d+(10-t%10)%10}   // 검증번호를 빼고 보내는 리더기
+    return {gtin:p,exp:null,lot:'',serial:'',kind:'일반',chk:gtOk(p),raw:keep}}
+  return {gtin:d.slice(0,40),exp:null,lot:'',serial:'',kind:'기타',chk:null,raw:keep};
 }
 
 /* ---------- 저장소 ---------- */
@@ -502,8 +606,8 @@ async function auFetch(){
 const BADROOM='병원 코드가 없거나 맞지 않아요. 받은 링크(?r=코드)로 다시 열어 주세요.';
 async function api(method,path,body,q){
   const t=await auTok();
-  const r=await fetch(`${BASE}/${path}.json?auth=${encodeURIComponent(t)}${q||''}`,{method,headers:body!==undefined?{'Content-Type':'application/json'}:undefined,body:body!==undefined?JSON.stringify(body):undefined});
-  if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;throw e}
+  const r=await fetch(`${BASE}/${path.split('/').map(encodeURIComponent).join('/')}.json?auth=${encodeURIComponent(t)}${q||''}`,{method,headers:body!==undefined?{'Content-Type':'application/json'}:undefined,body:body!==undefined?JSON.stringify(body):undefined});
+  if(!r.ok){if(r.status===401)AU.tok=null;const e=new Error('http '+r.status);e.status=r.status;throw e}
   return r.json().catch(()=>null);
 }
 const pathOf=(col,id)=>col==='logs'?`logs/${id}`:`core/${col}/${id}`;
@@ -523,6 +627,18 @@ function showQ(){let e=$('qMsg');if(!e)return;
   e.style.color=old?'#ff8a80':''}
 const qSave=()=>{try{localStorage.setItem(QK,JSON.stringify(Q));qMem=false}catch(e){qMem=true}showQ()};
 function enq(m,path,body){qLoad();Q.push({id:TABID+Date.now()+Math.random(),m,path,body,t:Date.now()});qSave();pump()}
+/* 서버가 저장했다고 답한 뒤, 실시간 줄로 같은 변경이 돌아오기까지 잠깐 틈이 있어요. 그 사이 화면이 옛 개수로 돌아가거나(다시 누르게 됨) 방금 만든 로트를 못 찾던 것을 막으려고,
+   그 자리에 새 소식이 아직 안 왔으면 보낸 내용을 먼저 반영해 둬요. 곧 서버 값이 와서 덮어써요 */
+const EV=[];
+const evMark=p=>{EV.push([Date.now(),p]);if(EV.length>400)EV.splice(0,200)};
+const evSince=(t0,p)=>EV.some(([t,q])=>t>=t0&&(q===''||q===p||p.startsWith(q+'/')||q.startsWith(p+'/')));
+function applyOp(root,o){const ps=o.path.split('/');if(ps[0]!=='core')return;const p=ps.slice(1),k=p[p.length-1];let c=root;
+  if(o.m==='PATCH'&&['products','lots','zones','staff'].includes(p[0])&&!(root[p[0]]&&root[p[0]][p[1]]))return;   // 다른 기기가 지운 약에 뒤늦게 붙지 않게
+  for(const x of p.slice(0,-1)){if(!c[x]||typeof c[x]!=='object'){if(o.m==='DELETE')return;c[x]={}}c=c[x]}
+  if(o.m==='PUT')c[k]=clean(o.body);else if(o.m==='DELETE')delete c[k];
+  else{const d=c[k]&&typeof c[k]==='object'?c[k]:(c[k]={});for(const x in o.body){const v=o.body[x];if(v&&v['.sv'])d[x]=v['.sv'].increment!==undefined?(+d[x]||0)+v['.sv'].increment:Date.now();else if(v===null)delete d[x];else d[x]=clean(v)}}}
+/* 서버가 거절한 변경: 조용히 버리지 않고 알려요 */
+function badOp(o){let l=[];try{l=JSON.parse(lsg('exp-bad')||'[]')}catch(e){}l.push({t:Date.now(),m:o.m,path:o.path});lss('exp-bad',JSON.stringify(l.slice(-20)));toast('⚠ 저장하지 못한 변경이 1건 있어요. 화면의 개수를 확인하고 다시 해 주세요')}
 async function pump(){
   if(qBusy||!ROOM)return;qBusy=true;
   const done=o=>{qLoad();const i=Q.findIndex(x=>x.id?x.id===o.id:(x.t===o.t&&x.path===o.path));if(i>=0)Q.splice(i,1);qSave()};
@@ -531,13 +647,15 @@ async function pump(){
     if(!lockOk()){await new Promise(r=>setTimeout(r,1500));continue}
     const o=Q[0];
     const lk=setInterval(lockOk,3000);
-    try{await api(o.m,o.path,o.body);clearInterval(lk);done(o);if(/^core\//.test(o.path))syncAll()}
+    const t0=Date.now();
+    try{await api(o.m,o.path,o.body);clearInterval(lk);done(o);if(/^core\//.test(o.path)){if(!evSince(t0,o.path.slice(5)))applyOp(T,o);syncAll()}}
     catch(e){clearInterval(lk);
-      if(e&&(e.status===401||e.status===403)){setStore(BADROOM,true);break}
+      if(e&&(e.status===401||e.status===403)){if(/^logs\/c/.test(o.path)){done(o);continue}   // 바코드 원문 기록만 막힌 거면 재고 저장까지 멈추지 않게
+        setStore(BADROOM,true);break}
       if(e&&e.status===400&&o.m==='PATCH'&&o.body&&o.body.qty&&o.body.qty['.sv']){ // 서버 증감을 못 쓰면 읽고 더해서 저장
         try{const cur=await api('GET',o.path+'/qty');const b={...o.body,qty:Math.max(0,(+cur||0)+o.body.qty['.sv'].increment)};await api('PATCH',o.path,b);done(o);if(/^core\//.test(o.path))syncAll();continue}catch(e2){}
       }
-      if(e&&e.status===400){done(o);continue}
+      if(e&&e.status===400){done(o);badOp(o);syncAll();continue}
       await new Promise(r=>setTimeout(r,3000));
     }
   }
@@ -564,18 +682,17 @@ function setAt(parts,val){
 }
 const parts=p=>String(p||'/').split('/').filter(Boolean);
 function syncAll(){
-  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=T[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=(src[k]&&typeof src[k]==='object')?{...src[k]}:src[k]}}
-  qLoad();for(const o of Q){const m=/^core\/(products|lots|zones|staff)\/([^\/]+)$/.exec(o.path);if(!m)continue;const c=MAP[m[1]],id=m[2];
-    if(o.m==='PUT')c[id]=clean(o.body);else if(o.m==='DELETE')delete c[id];
-    else if(o.m==='PATCH'&&c[id]){for(const k in o.body){const v=o.body[k];if(v&&v['.sv'])c[id][k]=(c[id][k]||0)+v['.sv'].increment;else if(v===null)delete c[id][k];else c[id][k]=v}}}
+  qLoad();let W=T;
+  if(Q.length){W=JSON.parse(JSON.stringify(T));for(const o of Q)applyOp(W,o)}   // 아직 못 보낸 변경을 얹은 모습(원본 T 는 그대로 둬야 개수가 계속 줄지 않아요)
+  for(const col of ['products','lots','zones','staff']){const m=MAP[col];for(const k in m)delete m[k];const src=W[col]||{};for(const k in src){if(col==='products'&&!(src[k]&&src[k].name))continue;m[k]=(src[k]&&typeof src[k]==='object')?{...src[k]}:src[k]}}
   LIdx=null;cancelAnimationFrame(rT);rT=requestAnimationFrame(render);
 }
 async function connect(){
   clearTimeout(esT);if(ES){ES.close();ES=null}
   let t;try{t=await auTok()}catch(e){setStore('로그인하지 못했어요. 인터넷 연결을 확인하세요.',true);esT=setTimeout(connect,5000);return}
   ES=new EventSource(`${BASE}/core.json?auth=${encodeURIComponent(t)}`);
-  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false)});
-  ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);for(const k in (d.data||{}))setAt(base.concat(k),d.data[k]);syncAll()});
+  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);evMark(parts(d.path).join('/'));setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false)});
+  ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);evMark(base.join('/'));for(const k in (d.data||{}))setAt(base.concat(k),d.data[k]);syncAll()});
   ES.addEventListener('auth_revoked',()=>{AU.tok=null;connect()});
   ES.addEventListener('cancel',()=>setStore(BADROOM,true));
   ES.onerror=async()=>{
@@ -649,14 +766,45 @@ function askMe(force){
 },true));
 /* 스캐너 모드: 바코드 리더기(키보드 방식)를 쓰는 기기. 항상 바코드 칸에 커서를 두고, 어디서 읽어도 그 칸으로 들어가게 한다 */
 const scanOn=()=>{const v=lsg('exp-scan');return v?v==='1':isShared()};
-const busyUI=()=>!!document.querySelector('.sheet.on')||!$('nmBox').hidden;
+/* 정보 창(nSheet)은 보기만 하는 창이라 열려 있어도 이어서 찍을 수 있어요 */
+const busyUI=()=>!!document.querySelector('.sheet.on:not(#nSheet)')||!$('nmBox').hidden;
 const isTyping=()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id!=='scanIn'};
 function focusScan(){if(scanOn()&&!busyUI()&&!isTyping()&&document.activeElement!==$('scanIn'))try{$('scanIn').focus({preventScroll:true})}catch(e){}}
+/* 폰·태블릿(손가락)에서는 바코드 칸에 저절로 커서를 두지 않아요: 저장할 때마다 자판이 올라와 화면을 가렸어요 */
+const grab=()=>{if(scanOn()||!matchMedia('(pointer:coarse)').matches)try{$('scanIn').focus({preventScroll:true})}catch(e){}};
 function applyScan(){const on=scanOn();$('scanIn').inputMode=on?'none':'text';
-  $('scBtn').textContent=on?'🔫 스캐너 모드 켜짐 (누르면 끔)':'🔫 스캐너 모드 꺼짐 (바코드 리더기를 쓰면 켜기)';
+  $('scBtn').innerHTML=on?'🔫 스캐너 모드 켜짐<small>누르면 꺼요 · 항상 바코드 칸에 커서를 둬요</small>':'🔫 스캐너 모드 꺼짐<small>바코드 리더기를 쓰는 기기면 켜 주세요</small>';
   if(on)focusScan()}
 $('scBtn').onclick=()=>{lss('exp-scan',scanOn()?'0':'1');applyScan()};
 setInterval(focusScan,1500);
+/* 바코드 리더기(키보드처럼 글자를 치는 방식) 알아보기: 사람보다 훨씬 빠르게 이어서 들어오면 리더기로 봐요.
+   글자 대신 '눌린 키'로 읽어서 한글 자판·Caps Lock 과 화면에서 사라지는 구분자(GS)의 영향을 받지 않아요. 스캐너 모드가 꺼져 있거나 엔터를 안 붙이는 리더기도 돼요 */
+const KB={b:'',n:0,t0:0,t:0,bad:false,alt:'',el:null,v0:'',tm:0};
+const KSYM={Minus:'-_',Equal:'=+',BracketLeft:'[{',BracketRight:']}',Backslash:'\\|',Semicolon:';:',Quote:'\'"',Comma:',<',Period:'.>',Slash:'/?',Backquote:'`~',Space:'  ',NumpadDecimal:'..',NumpadSubtract:'--',NumpadAdd:'++',NumpadDivide:'//',NumpadMultiply:'**'};
+function keyChar(e){const c=e.code||'';let m;
+  if(e.ctrlKey)return c==='BracketRight'||e.key===']'||e.key===GSC?GSC:null;   // 구분자(GS) = Ctrl+]
+  if(e.metaKey||e.altKey)return null;
+  if((m=/^Key([A-Z])$/.exec(c)))return e.shiftKey?m[1]:m[1].toLowerCase();
+  if((m=/^Digit(\d)$/.exec(c)))return e.shiftKey?')!@#$%^&*('[+m[1]]:m[1];
+  if((m=/^Numpad(\d)$/.exec(c)))return m[1];
+  if(KSYM[c])return KSYM[c][e.shiftKey?1:0];
+  return /^(F\d+|Arrow\w+|Insert|Home|End|Page\w+)$/.test(c)?GSC:undefined}      // 구분자를 기능 키로 바꿔 보내는 리더기
+function kbAdd(ch,e){const t=e.timeStamp;
+  if(t-KB.t>100||!KB.n){KB.b='';KB.n=0;KB.bad=false;KB.t0=t;KB.el=document.activeElement;KB.v0=KB.el&&'value' in KB.el?KB.el.value:''}
+  if(ch===undefined)KB.bad=true;else if(!(ch===GSC&&KB.b.endsWith(GSC)))KB.b+=ch;
+  KB.n++;KB.t=t;clearTimeout(KB.tm);
+  if(KB.n>=8)KB.tm=setTimeout(()=>{const b=kbBurst();if(!b)return;const c=readCode(b);if(c&&(c.bad||c.chk===true))kbDone(b)},350)}
+const kbBurst=()=>KB.n>=8&&!KB.bad&&(KB.t-KB.t0)/(KB.n-1)<=45?KB.b:'';
+function kbDone(b){clearTimeout(KB.tm);const el=KB.el,q=el===$('q');KB.b='';KB.n=0;
+  if(el&&el!==$('scanIn')&&/^(INPUT|TEXTAREA)$/.test(el.tagName)&&el.type!=='file')el.value=KB.v0;   // 다른 칸에 찍혀 들어간 글자는 원래대로
+  $('scanIn').value='';handleRaw(b,q?'info':'')}   // 검색 칸에서 찍으면 재고를 바꾸지 않고 정보만
+document.addEventListener('keydown',e=>{
+  if(e.altKey&&/^Numpad\d$/.test(e.code||'')){KB.alt+=e.code.slice(-1);return}
+  if((e.key==='Enter'||e.key==='Tab')&&e.timeStamp-KB.t<400){const b=kbBurst();if(b){e.preventDefault();e.stopImmediatePropagation();kbDone(b);return}}
+  if(/^(Shift|Control|Alt|Meta|CapsLock|NumLock|Lang|Hangul|Hanja|AltGraph)/.test(e.key)||/^(Shift|Control|Alt|Meta|CapsLock|NumLock|Lang)/.test(e.code||'')||e.key==='Enter'||e.key==='Tab'||e.repeat)return;
+  const c=keyChar(e);if(c!==null)kbAdd(c,e)},true);
+document.addEventListener('keyup',e=>{if(e.key==='Alt'&&KB.alt){const n=+KB.alt;KB.alt='';if(n===29||n>=32)kbAdd(String.fromCharCode(n),e)}},true);
+document.addEventListener('keypress',e=>{if(e.charCode===29&&KB.n)kbAdd(GSC,e)},true);
 document.addEventListener('keydown',e=>{if(!scanOn()||busyUI()||isTyping()||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key.length===1||e.key==='Enter')try{$('scanIn').focus({preventScroll:true})}catch(x){}},true);
 
@@ -674,17 +822,30 @@ async function selfTest(){
   ok('실시간 연결',!!ES&&ES.readyState===1,ES?('상태 '+ES.readyState):'연결 없음');
   ok('저장 대기',Q.length===0,Q.length+'건');
   ok('병원 코드',!!ROOM,ROOM?'설정됨':'없음');
+  {let b=[];try{b=JSON.parse(lsg('exp-bad')||'[]')}catch(e){}ok('서버가 거절한 변경',!b.length,b.length?b.length+'건 · '+b.slice(-3).map(x=>x.path).join(', '):'없음')}
   const bad=out.some(x=>x.startsWith('❌'));
   PN.textContent='';PN.appendChild(mk('h2','',bad?'점검 결과: 문제가 있어요':'점검 결과: 모두 정상이에요'));
   out.forEach(x=>{const p=mk('p','',x);p.style.margin='6px 0';PN.appendChild(p)});
   const c=mk('button','pri','닫기');c.type='button';c.onclick=()=>{box.hidden=true};PN.appendChild(c);
 }
 $('tstBtn').onclick=selfTest;
+$('toolBtn').onclick=()=>{const h=$('toolBox').hidden;$('toolBox').hidden=!h;$('toolBtn').setAttribute('aria-expanded',String(h))};
 $('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();applyScan();
-async function fetchLogs(){
-  try{const d=await api('GET','logs',undefined,'&orderBy=%22%24key%22&limitToLast=200');for(const k in d||{})G[k]=d[k];if(tab==='log')render()}catch(e){}
-}
-function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
+/* 기록 열쇠는 앱이 쓴 것(g+소문자)과 서버 PC가 쓴 것(gR… 처방 자동 · gL… LIS 자동)의 줄 세우는 순서가 달라요. 마지막 200개만 받으면 앱 기록이 200개를 넘는 순간 자동 기록이 안 보였어요.
+   세 갈래로 나눠 받고, 처음 한 번만 넉넉히 받은 뒤에는 새로 생긴 것만 받아요(탭을 켜 두면 하루 수백 MB 쓰던 것) */
+const LGR=[['ga','gz\uf8ff',150],['gR','gR\uf8ff',60],['gL','gL\uf8ff',60]];let lgBusy=false,lgFull=0;
+async function fetchLogs(more){
+  if(lgBusy)return;lgBusy=true;const j=x=>encodeURIComponent(JSON.stringify(x));let ch=false;
+  try{const full=!more||Date.now()-lgFull>6e5;if(full)lgFull=Date.now();
+    const rs=await Promise.all(LGR.map(([a,b,n])=>{const ks=full?[]:Object.keys(G).filter(k=>k>=a&&k<=b&&G[k].t).sort(),last=ks[ks.length-1];return api('GET','logs',undefined,`&orderBy=${j('$key')}&startAt=${j(last||a)}&endAt=${j(b)}&limitToLast=${n}`)}));
+    rs.forEach(d=>{for(const k in d||{})if(JSON.stringify(G[k])!==JSON.stringify(d[k])){G[k]=d[k];ch=true}})}catch(e){}
+  lgBusy=false;if(tab==='log'&&(ch||!more))render()}
+/* 새 버전 알림: 폰·태블릿에 화면을 며칠씩 켜 두면 옛 앱으로 계속 찍게 돼요. 켤 때와 다시 볼 때, 올라간 파일의 시각만 확인해요(저장소는 안 써요) */
+let verT=0;
+async function verChk(force){if(!force&&(document.hidden||Date.now()-verT<6e5))return;verT=Date.now();
+  try{const r=await fetch(location.href.split(/[?#]/)[0],{method:'HEAD',cache:'no-store'}),n=Date.parse(r.headers.get('last-modified')||''),o=Date.parse(document.lastModified);if(r.ok&&n-o>6e4)$('verBar').hidden=false}catch(e){}}
+$('verBar').onclick=()=>location.reload();setTimeout(verChk,3000);setInterval(verChk,18e5);document.addEventListener('visibilitychange',()=>verChk());
+function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs(true)},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
 
 /* ---------- 계산 ---------- */
 let LIdx=null;
@@ -700,10 +861,43 @@ function stat(pid){
   const out=tot===0&&!p.lvl,pend=!!p.ordAt&&+p.ordQty>(p.ordGot||0),ordd=!!p.ordAt&&(ord||pend),need=ord&&!ordd;
   return {p,ls,tot,expd,e,n,ord,lvlOrd,off,out,ordd,need,c};
 }
+/* 주문 수량은 세는 단위(알)로 저장하고, 화면에는 통 수로 보여 줘요 */
+const ordN=(p,n)=>{const k=countsIn(p)?kitPer(p):1;return k>1&&n%k===0?n/k+packU(p):n};
 const pendOrd=p=>+p.ordQty>(p.ordGot||0);
 const clrOrd=pid=>patchP(pid,{ordAt:null,ordQty:null,ordGot:null});
-const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}${+x.p.ordQty>0?' · '+(x.p.ordGot||0)+'/'+x.p.ordQty+' 입고':''}</span>`:'');
-const findP=g=>Object.keys(P).find(k=>P[k].gtin===g);
+const ordTags=x=>(x.need?'<span class="tag t-ord">주문 필요</span>':'')+(x.ordd?`<span class="tag t-ordd">주문함${(d=>d>0?' '+d+'일째':'')(Math.floor((Date.now()-x.p.ordAt)/864e5))}${+x.p.ordQty>0?' · '+ordN(x.p,x.p.ordGot||0)+'/'+ordN(x.p,x.p.ordQty)+' 입고':''}</span>`:'');
+/* ---------- 약 ↔ 바코드 ----------
+   약 하나에 바코드가 여러 개일 수 있어요: 30정·100정 포장마다 번호가 다르고, 묶음 상자 번호도 따로예요.
+   products/<pid>/codes/<바코드> = {per: 한 통에 든 알(개) 수, n: 묶음이면 안에 든 통 수, nm: 표준코드 이름, t} · 처음 등록한 바코드는 예전처럼 gtin 에도 있어요 */
+const cKey=g=>String(g||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,60);
+const codeInf=(p,g)=>(p&&p.codes&&p.codes[cKey(g)])||null;
+const codeKeys=p=>[...new Set([p.gtin&&cKey(p.gtin),...Object.keys(p.codes||{})].filter(Boolean))];
+const countsIn=p=>!!(p&&(p.kit||p.pill));   // 낱알·낱개로 세는 약
+function findCode(g){if(!g)return null;const k=cKey(g);
+  for(const pid in P)if(P[pid].gtin===g||codeInf(P[pid],g))return {pid,how:'code'};
+  const t=to13(g);if(t)for(const pid in P)if(codeKeys(P[pid]).some(c=>/^\d{14}$/.test(c)&&to13(c)===t))return {pid,how:/^[1-8]/.test(g)?'case':'code'};   // 앞자리만 다르면 묶음 상자
+  return null}
+const findP=g=>{const x=findCode(g);return x?x.pid:undefined};
+/* 이 바코드를 한 번 찍으면 몇 개(알)가 들어오나 */
+const unitsOf=(p,g)=>{const c=codeInf(p,g)||{},n=Math.max(1,Math.floor(+c.n)||1);return countsIn(p)?n*Math.max(1,Math.floor(+c.per)||kitPer(p)):n};
+/* 이 바코드 하나에 든 통(병·상자) 수. 묶음 바코드가 아니면 1 */
+const bunOf=(p,g)=>Math.max(1,Math.floor(+(codeInf(p,g)||{}).n)||1),bunU=p=>countsIn(p)?packU(p):un(p),isCase=g=>/^[1-8]/.test(g||'')&&/^880/.test(to13(g));
+/* 낱개와 묶음(10병 등) 바코드가 따로 있는 종류인지: 안약·주사·연고처럼 병·개로 세는 것. 정·캡슐은 상자 하나가 낱개라 묻지 않아요 */
+const bunKind=(p,nm)=>!countsIn(p)&&(!!(p&&p.eye)||/^(병|개|관|튜브|앰플|바이알|팩|포)$/.test((p&&p.unit)||'')||!/(정|캡슐|캅셀|연질)(\s|\d|\(|$)/.test(nm||''));
+/* 한 통에 든 수량을 이미 아는지(상자로 세는 약도 미리 알아 두면 처방 연결 때 바로 떠요) */
+const perOf=p=>{if(!p)return 0;if(+p.per>0&&(!countsIn(p)||+p.per>1))return +p.per;const c=codeInf(p,p.gtin);if(c&&+c.per>0)return +c.per;const l=Object.values(p.codes||{}).filter(x=>+x.per>0&&!(+x.n>1));return l.length?+l[l.length-1].per:0};
+function addCode(pid,g,inf){const p=P[pid];if(!p||!g)return;const k=cKey(g),v=clean({...(codeInf(p,g)||{}),...inf,t:Date.now()});
+  p.codes={...(p.codes||{}),[k]:v};enq('PATCH',pathOf('products',pid)+'/codes',{[k]:v});if(!p.gtin)patchP(pid,{gtin:g})}
+/* 표준코드(880…) 13자리 = 국가 3 + 업체 4 + 품목 4 + 포장 1 + 검증 1. 앞 11자리가 같으면 함량까지 같은 약이고 포장만 달라요 */
+const kdBase=g=>{const c=to13(g);return /^880/.test(c)?c.slice(0,11):''};
+const nmCore=s=>String(s||'').replace(/\([^)]*\)|（[^）]*）|\[[^\]]*\]/g,' ').toLowerCase().replace(/밀리그람|밀리그램/g,'mg').replace(/마이크로그램|㎍|μg|mcg/g,'ug');
+const nmHead=s=>nmCore(s).replace(/[\s\-_.·,/]/g,'').replace(/\d.*$/,''),nmNums=s=>(nmCore(s).match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+function sameName(a,b){const x=nmHead(a),y=nmHead(b);if(x.length<3||y.length<3)return false;if(x!==y&&!(x.length>=4&&y.length>=4&&(x.startsWith(y)||y.startsWith(x))))return false;const m=nmNums(a),n=nmNums(b);return !m.length||!n.length||m.some(v=>n.includes(v))}
+/* 등록 안 된 바코드가 이미 있는 약과 같은 약인지 찾기: ① 표준코드 품목이 같음 ② 이름이 같음(바코드 없이 이름만 등록한 약 포함) */
+function kinOf(g,inf){const out=[],add=(pid,why)=>{if(!out.some(x=>x.pid===pid))out.push({pid,why})},b=inf?kdBase(g):'';
+  if(b)for(const pid in P)if(codeKeys(P[pid]).some(c=>/^\d{14}$/.test(c)&&kdBase(c)===b))add(pid,'같은 품목 · 포장만 다름');
+  if(inf&&inf.name)for(const pid in P)if(sameName(inf.name,P[pid].name)||(P[pid].alias&&sameName(inf.name,P[pid].alias)))add(pid,'이름이 같음');
+  return out.slice(0,3)}
 /* ---------- 약장 지도 (사진 기준 배치) ---------- */
 const ZONES=[];
 { // 벽 선반: 맨 위(선반장 위) + 3열×5단, 오른쪽 5단은 모니터
@@ -735,8 +929,8 @@ const locLine=p=>{const l=locOf(p),s=stoOf(p);return s?(l?' · 쓰는 곳: '+esc
 const inGuide=p=>stoOf(p)?' · 새 상자는 '+stoOf(p)+'에 두세요':'';
 const openGuide=p=>{const l=locOf(p),s=stoOf(p);return s&&l?' · '+s+'에서 꺼내 '+l+'에 두세요':l?' · '+l+'에 두세요':s?' · '+s+'에서 꺼내 쓰세요':''};
 function mapHTML(sel,info,edit,sel2){
-  const cell=c=>{const i=info?.[c.id];const st=(i?.w&&i.w!=='ok'?' s-'+i.w:'')+(c.top?' top':'');
-    return `<button type="button" class="cell${c.id===sel?' on':''}${sel2&&c.id===sel2&&c.id!==sel?' on2':''}${st}" data-spot="${c.id}" style="grid-column:${c.c}/span 1;grid-row:${c.r}/span ${c.rs||1}" aria-label="${esc(c.l)}" ${c.off?'disabled':''}>${c.off?(c.offT||'모니터'):esc(c.s)}${i?.n?`<b>${i.n}</b>`:''}</button>`};
+  const cell=c=>{const i=info?.[c.id];const st=(i?.w&&i.w!=='ok'?' s-'+i.w:'')+(c.top?' top':'')+(i?.dim?' dim':'')+(i?.hl?' hl':'');
+    return `<button type="button" class="cell${c.id===sel?' on':''}${sel2&&c.id===sel2&&c.id!==sel?' on2':''}${st}" data-spot="${c.id}" style="grid-column:${c.c}/span 1;grid-row:${c.r}/span ${c.rs||1}" aria-label="${esc(c.l)}" ${c.off?'disabled':''}>${c.off?(c.offT||'모니터'):esc(c.s)}${i?.n?`<b>${i.cat?`<i>${esc(i.cat)}</i> `:''}${i.n}</b>`:''}</button>`};
   const zone=(z,cls)=>`<div class="zw ${cls}w"><h4>${esc(z.name)}</h4><div class="zn ${cls}">${z.cells.map(cell).join('')}</div></div>`;
   const [W,B,T,L,F,M]=ZONES;
   rebuildSpots();
@@ -744,7 +938,7 @@ function mapHTML(sel,info,edit,sel2){
   const mid=czList().filter(z=>z.mid).map(czh).join(''),cz=czList().filter(z=>!z.mid).map(czh).join('');
   return `<div class="room"><div class="rl">${zone(L,'zL')}<div>${zone(T,'zT')}<p class="sub" style="margin:2px 0 0;font-size:11px">왼쪽 아래</p></div></div><div>${zone(W,'zW')}<div class="ctr"></div>${zone(M,'zM')}<div class="ctr"></div>${mid?`<div class="czm">${mid}</div><div class="ctr"></div>`:''}${zone(B,'zB')}</div><div class="rr">${zone(F,'zF')}</div></div>${cz?`<div class="czs">${cz}</div>`:''}${edit?'<button type="button" id="zAdd" class="ai">+ 약장·보관 장소 추가</button>':''}`;
 }
-let mapSel='',pSpot='',pStoSpot='',pTgt='use',editSnap=null;
+let pForce=false,mapCat='',mapSel='',pSpot='',pStoSpot='',pTgt='use',editSnap=null;
 /* 표준코드 목록(심평원 약가마스터 2026-11-30) 조회: 바코드 끝자리로 나눈 100개 파일 중 하나만 받아옴 */
 const SH={};
 function to13(g){
@@ -759,45 +953,55 @@ async function lookup(g){
   const c=to13(g);if(!c)return null;
   const k=c.slice(-3,-1);
   try{SH[k]=SH[k]||fetch('codes/'+k+'.json').then(r=>r.ok?r.json():{});const v=(await SH[k])[c];
-    if(!v)return null;const [n,sp,co]=v.split('|');return {name:sp&&!n.includes(sp)?n+' '+sp:n,co}}catch{SH[k]=null;return null}
+    if(!v)return null;const [n,sp,co,qt,fm,pk,atc]=v.split('|');return {name:sp&&!n.includes(sp)?n+' '+sp:n,co,per:/정|캡슐|캅셀|환|포|좌|매/.test(fm||'')&&+qt>1?Math.floor(+qt):0,form:fm||'',pack:pk||'',atc:atc||''}}catch{SH[k]=null;return undefined}
 }
 
 /* ---------- 기록 / 취소 ---------- */
+/* 찍힌 바코드에서 나온 정보를 기록에 함께 남겨요: 원문(raw)·상품번호·로트·일련번호·제조일. 나중에 필요한 정보가 빠지지 않게 */
+const codeLog=c=>c&&c.raw?{raw:c.raw,...(c.gtin?{g:c.gtin}:{}),...(c.lot?{lt:c.lot}:{}),...(c.serial?{sn:c.serial}:{}),...(c.mfg?{md:c.mfg}:{})}:{};
+/* 약으로 이어지지 않은 바코드(설명서 QR·물류 번호·등록 안 된 약)도 버리지 않고 남겨요. 열쇠가 c 로 시작해서 보통 기록 목록과 섞이지 않아요 */
+function scanLog(c,w){put('logs','c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{t:Date.now(),type:'scan',w,...codeLog(c),...(c.exp?{exp:c.exp}:{}),by:me||''})}
+/* 일련번호가 같은 상자인지. 예전에 구분자가 빠져 뒤에 다른 칸이 붙어 저장된 번호도 같은 것으로 봐요 */
+const snSame=(a,b)=>{a=String(a||'').toUpperCase();b=String(b||'').toUpperCase();if(!a||!b)return false;if(a===b)return true;const [x,y]=a.length>b.length?[a,b]:[b,a];return y.length>=6&&((x.startsWith(y)&&/^(10|11|17|30|91)/.test(x.slice(y.length)))||x.endsWith('21'+y))};
+/* 이 일련번호 상자의 상태: in = 입고 기록이 있음 · open = 개봉으로 찍은 적 있음 */
+const boxOf=(pid,sn)=>{const r={in:false,open:false};if(sn)for(const id in L){const l=L[id];if(l.pid!==pid)continue;if((l.serials||[]).some(x=>snSame(x,sn)))r.in=true;if((l.osn||[]).some(x=>snSame(x,sn)))r.open=true}return r};
 function changeLot(lid,delta,type,grp,extra){
   const l=L[lid];if(!l)return null;
   const cur=l.qty||0,from=Math.max(0,cur),to=Math.max(0,from+delta),d=to-cur;
-  inc('lots',lid,d,extra?.serials?{serials:extra.serials}:null);
+  const pt={...(extra?.serials?{serials:extra.serials}:{}),...(extra?.osn?{osn:extra.osn}:{}),...(type==='in'&&d>0?{inAt:Date.now()}:{})};inc('lots',lid,d,Object.keys(pt).length?pt:null);
   if(d>0&&P[l.pid]?.ordAt){const p=P[l.pid];
     if(type==='in'){const got=(p.ordGot||0)+d;if(+p.ordQty>0&&got<+p.ordQty)patchP(l.pid,{ordGot:got});else clrOrd(l.pid)}  /* 주문한 만큼 다 들어와야 주문함이 풀려요 */
     else if(!stat(l.pid).ord&&!pendOrd(p))clrOrd(l.pid)}
   const gid=rid('g');
-  put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{})});
+  put('logs',gid,{t:Date.now(),type,pid:l.pid,lid,d:to-from,from,to,name:P[l.pid]?.name||'',exp:l.exp,grp:grp||gid,by:me||'',...(extra?.sn?{sn:extra.sn}:{}),...codeLog(extra?.code)});
   return gid;
 }
 function undoLog(gid){
   const g=G[gid];if(!g||g.undone)return;
   const l=L[g.lid];
-  if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=g.sn&&(l.serials||[]).includes(g.sn)?{serials:(l.serials||[]).filter(x=>x!==g.sn)}:null;
+  if(l){const d=Math.max(-g.d,-Math.max(0,l.qty||0));const sp=!g.sn?null:g.type==='open'?((l.osn||[]).includes(g.sn)?{osn:l.osn.filter(x=>x!==g.sn)}:null):(l.serials||[]).includes(g.sn)?{serials:l.serials.filter(x=>x!==g.sn)}:null;
     let ra=0;if(g.rxU&&P[g.pid]){const na=(+P[g.pid].rxAcc||0)+Math.max(0,-g.d)*100-g.rxU,k=Math.floor(na/100);ra=k;patchP(g.pid,{rxAcc:na-k*100})}  /* 처방 취소: 모아 둔 소수 알도 같이 되돌려요 */
     const d2=ra?Math.max(d+ra,-Math.max(0,l.qty||0)):d;
     if(d2||sp)inc('lots',g.lid,d2,sp);if(g.type==='in'&&d<0&&+P[g.pid]?.ordQty>0)patchP(g.pid,{ordGot:Math.max(0,(P[g.pid].ordGot||0)+d)});else if(d>0&&P[g.pid]?.ordAt&&(g.type==='in'||(!stat(g.pid).ord&&!pendOrd(P[g.pid]))))clrOrd(g.pid)}
+  if(g.type==='open'&&'pa' in g&&P[g.pid]&&P[g.pid].openAt===g.t)patchP(g.pid,{openAt:g.pa||null});   // 새 통 열기 취소: 앞 통 날짜로
   put('logs',gid,{...g,undone:true,undoneBy:me||'',undoneAt:Date.now()});
 }
 function undoGroup(grp){Object.keys(G).filter(k=>G[k].grp===grp).forEach(undoLog);render();say('취소했습니다')}
-function findOrMakeLot(pid,exp,lot){
-  let id=Object.keys(L).find(k=>L[k].pid===pid&&L[k].exp===exp&&(L[k].lot||'')===(lot||''));
-  if(!id){id=rid('l');put('lots',id,{pid,exp,lot:lot||'',qty:0,serials:[]})}
+const lotEq=(a,b)=>String(a||'').trim().toUpperCase()===String(b||'').trim().toUpperCase();
+function findOrMakeLot(pid,exp,lot,md){
+  let id=Object.keys(L).find(k=>L[k].pid===pid&&L[k].exp===exp&&lotEq(L[k].lot,lot));
+  if(!id){id=rid('l');put('lots',id,{pid,exp,lot:lot||'',qty:0,serials:[],...(md?{md}:{})})}
   return id;
 }
 
 /* ---------- 화면 ---------- */
 let toastTimer=0;
 function toast(t,grp){$('toastT').textContent=t;$('toastU').hidden=!grp;$('toastU').onclick=()=>{$('toast').classList.remove('on');undoGroup(grp)};$('toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),9000)}
-function say(t){$('msg').textContent=t}
-function setMode(m){mode=m;document.body.classList.toggle('open',m==='open');document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('scanIn').placeholder=m==='in'?'입고: 들어온 상자 바코드 찍기':'개봉: 새로 까는 상자 바코드 찍기';try{localStorage.setItem(LK+'-mode',m)}catch{};$('scanIn').focus()}
+function say(t){$('msg').textContent=t;if(t&&!$('rpBox').hidden)toast(t)}   // 정리표를 보는 중에는 위쪽 안내가 가려져서 알림으로도
+function setMode(m){mode=m;document.body.classList.toggle('open',m==='open');document.body.classList.toggle('info',m==='info');document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('scanIn').placeholder=m==='in'?'입고: 들어온 상자 바코드 찍기':m==='open'?'개봉: 새로 까는 상자 바코드 찍기':'정보: 찍어서 보기만 해요';try{localStorage.setItem(LK+'-mode',m)}catch{};grab()}
 
 function render(){
-  try{renderUnk()}catch(e){}
+  try{renderUnk()}catch(e){}try{rpDraw()}catch(e){}
   rebuildSpots();
   const allA=Object.keys(P).map(id=>({id,...stat(id)})),all=allA.filter(x=>!x.p.kit),kitsA=allA.filter(x=>x.p.kit),eyeA=allA.filter(x=>x.p.eye);  /* 검사 키트는 약 목록·주문 필요·알림 숫자와 분리 */
   const cnt={ord:0,exp:0,'30':0,warn:0};
@@ -805,21 +1009,22 @@ function render(){
   $('nOrd').textContent=cnt.ord;$('nExp').textContent=cnt.exp;$('n30').textContent=cnt['30'];$('n90').textContent=cnt.warn;
   const pool=tab==='chk'?allA:all,nDue=allA.filter(x=>isDue(x.p)).length;$('tabChk').textContent=nDue?`정기 확인 (${nDue})`:'정기 확인';
   const nKo=kitsA.filter(x=>x.need).length,nPk=kitsA.filter(packDue).length;$('tabKit').textContent=(nKo||nPk)?`검사 키트 (${[nKo?'주문 '+nKo:'',nPk?'폐기 '+nPk:''].filter(Boolean).join(' · ')})`:'검사 키트';$('tabKit').style.color=(nKo||nPk)&&tab!=='kit'?'#d9480f':'';$('band').hidden=tab==='kit'||tab==='eye';const nEy=eyeA.filter(x=>x.need).length;$('tabEye').textContent=nEy?`안약관리 ${nEy}`:'안약관리';$('tabEye').style.color=nEy&&tab!=='eye'?'#d9480f':'';
-  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk'||tab==='kit'||tab==='eye';$('ordMk').hidden=tab!=='order';
+  $('tools').hidden=tab==='log'||tab==='map';$('copyBtn').hidden=tab==='chk'||tab==='kit'||tab==='eye';$('ordMk').hidden=tab!=='order'&&tab!=='kit';
   $('mapBox').hidden=tab!=='map'&&tab!=='chk';
   $('copyBtn').textContent=tab==='order'?'주문 목록 복사':'임박 목록 복사';
   const locs=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))];
   $('locs').innerHTML=locs.map(l=>`<option value="${esc(l)}">`).join('');
   if(tab==='log')return renderLog();
   if(tab==='kit'){
-    $('mapBox').hidden=true;$('ordMk').hidden=true;
+    $('mapBox').hidden=true;
     const q2=$('q').value.trim().toLowerCase();
     const kr=kitsA.filter(x=>!q2||[x.p.name,x.p.alias,...lisOf(x.p)].join(' ').toLowerCase().includes(q2)).sort((a,b)=>(b.need-a.need)||(b.ordd-a.ordd)||(a.tot-b.tot)||String(a.p.name||'').localeCompare(String(b.p.name||''),'ko'));
     const row=x=>{const per=kitPer(x.p),nb=Math.floor(x.tot/per),nr=x.tot-nb*per,big=per>1?(nb?nb+'박스 ':'')+(nr||!nb?nr+'개':'').trim():x.tot+'개',st=(x.need?'<span class="tag t-ord">주문 필요</span>':x.ordd?'<span class="tag t-ordd">주문함</span>':'')+(packDue(x)?'<span class="tag t-ord">'+x.p.packDays+'일 지남 · 폐기</span>':'')+(isDue(x.p)?'<span class="tag t-due">개수 확인 필요</span>':'');
-      const b=`<button class="it c-${x.need?'exp':x.ord||x.out?'30':'ok'}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${st}</h3><small>남은 ${esc(x.tot)}개${per>1?' · 1박스 '+per+'개':''}${x.p.noOrd===true||!(+x.p.min>0)?' · 주문 기준 없음':' · '+esc(+x.p.min)+'개 이하면 주문'}${x.expd?' · 기한 지난 '+esc(x.expd)+'개 제외':''}${x.p.packDays?(packOpenD(x.p)===null?' · 열린 팩 없음':' · 열린 팩 '+(packOpenD(x.p)+1)+'일째/'+x.p.packDays+'일 · 열린 팩 남은 '+packLeft(x)+'개'):''}</small></div><div class="r">${x.e?`<b>${esc(big)}</b><small>기한 ${esc(short(x.e))}</small>`:'<b>0개</b><small>재고 없음</small>'}</div></button>`;
+      const b=`<button class="it c-${x.need?'exp':x.ord||x.out?'30':'ok'}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${st}</h3><small>${lisOf(x.p).length?'🔗 '+esc(lisOf(x.p).map(lisLab).join(', '))+' · ':'⚠ 검사 연결 없음 · '}남은 ${esc(x.tot)}개${per>1?' · 1박스 '+per+'개':''}${x.p.noOrd===true||!(+x.p.min>0)?' · 주문 기준 없음':' · '+esc(+x.p.min)+'개 이하면 주문'}${x.expd?' · 기한 지난 '+esc(x.expd)+'개 제외':''}${x.p.packDays?(packOpenD(x.p)===null?' · 열린 팩 없음':' · 열린 팩 '+(packOpenD(x.p)+1)+'일째/'+x.p.packDays+'일 · 열린 팩 남은 '+packLeft(x)+'개'):''}</small></div><div class="r">${x.e?`<b>${esc(big)}</b><small>기한 ${esc(short(x.e))}</small>`:'<b>0개</b><small>재고 없음</small>'}</div></button>`;
       const sd=[(x.need||x.ordd)?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'',x.p.packDays?`<button type="button" data-kopen="${esc(x.id)}">새 팩 열기</button>`:'',packDue(x)?`<button type="button" data-kdis="${esc(x.id)}">남은 ${packLeft(x)}개 폐기</button>`:''].join('');
       return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b};
-    $('list').innerHTML=kr.length?`<p class="note">검사 장비 시약·키트예요. 팩 유효일이 있는 키트(혈액가스 등)는 새 팩을 열 때 꼭 바코드를 찍어 주세요(위쪽 '개봉' 모드). 입고는 바코드로, 사용은 검사 결과가 들어올 때 자동으로 빠져요. 주문 기준(낱개)은 키트를 눌러 고치세요.</p>`+kr.map(row).join(''):'<div class="empty">등록된 키트가 없어요. 새 검사가 들어오면 맨 위 알림으로 등록할 수 있어요.</div>';
+    $('list').innerHTML=kr.length?`<p class="note">검사 장비 시약·키트예요. 팩 유효일이 있는 키트(혈액가스 등)는 새 팩을 열 때 꼭 바코드를 찍어 주세요(위쪽 '개봉' 모드). 입고는 바코드로, 사용은 검사 결과가 들어올 때 자동으로 빠져요. 주문 기준(낱개)은 키트를 눌러 고치세요.</p>`+kr.map(row).join(''):'<div class="empty">등록된 키트가 없어요. 아래 검사 항목을 눌러 하나씩 만들 수 있어요.</div>';
+    {const have=new Set(kitsA.flatMap(x=>lisOf(x.p))),no=Object.keys(LISN).filter(k=>!have.has(k));if(no.length&&!q2)$('list').innerHTML+=`<details${kr.length?'':' open'}><summary>아직 키트를 안 만든 검사 항목 ${no.length}개</summary><p class="note">실제로 LIS에 들어오는 검사예요. 누르면 이름과 연결이 채워진 등록 창이 열려요. 상자 바코드가 있으면 위쪽 '입고'에서 찍고 '검사 키트'를 골라도 돼요.</p><div class="lchips">${no.map(k=>`<button type="button" data-mkit="${esc(k)}">${esc(lisLab(k))}</button>`).join('')}</div></details>`}
     return}
   if(tab==='eye'){
     $('mapBox').hidden=true;$('ordMk').hidden=true;
@@ -831,9 +1036,9 @@ function render(){
       const rule=x.off?'기준 없음':(+x.p.min>0?esc(+x.p.min)+un1+' 이하 주문':'다 쓰면 주문')+(+x.p.ordUnit>0?' (최소 '+esc(+x.p.ordUnit)+')':'');
       const ex=f?'기한 '+esc(short(f.exp))+'×'+esc(f.qty)+(live.length>1?' 외 '+(live.length-1):''):'재고 없음',soon=f&&days(f.exp)<=30;
       const eo=(x.need||x.ordd)?`<button type="button" class="eo" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';
-      return `<div class="ec${x.need?' need':x.ordd?' od':''}"><div class="eh"><button type="button" class="en" data-epid="${esc(x.id)}">${esc(x.p.name)}</button><div class="es"><button type="button" data-ey="m" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 빼기">−</button><b>${esc(x.tot)}</b><button type="button" data-ey="p" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 더하기">+</button></div></div><div class="ei"><small class="${soon?'w':''}">${rule} · ${ex}${x.expd?' · 기한 지난 '+esc(x.expd):''}</small>${eo}</div></div>`};
+      return `<div class="ec${x.need?' need':x.ordd?' od':''}"><div class="eh"><button type="button" class="en" data-epid="${esc(x.id)}">${esc(x.p.name)}</button><div class="es"><button type="button" data-ey="m" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 빼기">−</button><b data-cnt="${esc(x.id)}" role="button" title="눌러서 숫자로 맞추기">${esc(x.tot)}</b><button type="button" data-ey="p" data-pid="${esc(x.id)}" aria-label="${esc(x.p.name)} 하나 더하기">+</button></div></div><div class="ei"><small class="${soon?'w':''}">${rule} · ${ex}${x.expd?' · 기한 지난 '+esc(x.expd):''}</small>${eo}</div></div>`};
     let gh='';
-    $('list').innerHTML=er.length?`<p class="note">− 는 기한 빠른 것부터 빠져요. 이름을 누르면 주문 기준을 고쳐요. <button type="button" data-eimp="open" style="min-height:28px;height:28px;padding:0 10px;font-size:12px">시트 기준 불러오기</button></p><div class="eg">`+er.map(x=>{const h=x.p.eye!==gh?(gh=x.p.eye,`<div class="gh">${esc(EYEG[gh]||'안약')}</div>`):'';return h+cell(x)}).join('')+'</div>':'<div class="empty">안약으로 지정한 약이 없어요.<br>약을 눌러 "안약 구분"을 고르거나,<br><button type="button" data-eimp="open">시트 기준 불러오기</button></div>';
+    $('list').innerHTML=er.length?`<p class="note">− 는 기한 빠른 것부터 빠져요. 숫자를 누르면 개수를 적고, 이름을 누르면 주문 기준을 고쳐요. <button type="button" data-eimp="open" style="min-height:28px;height:28px;padding:0 10px;font-size:12px">시트 기준 불러오기</button></p><div class="eg">`+er.map(x=>{const h=x.p.eye!==gh?(gh=x.p.eye,`<div class="gh">${esc(EYEG[gh]||'안약')}</div>`):'';return h+cell(x)}).join('')+'</div>':'<div class="empty">안약으로 지정한 약이 없어요.<br>약을 눌러 "안약 구분"을 고르거나,<br><button type="button" data-eimp="open">시트 기준 불러오기</button></div>';
     return}
   if(tab==='chk'){
     const info={};pool.filter(x=>x.p.solo&&x.p.spot).forEach(x=>{const i=info[x.p.spot]||(info[x.p.spot]={n:0,w:'ok'});i.n++;if(isDue(x.p))i.w='30'});
@@ -842,33 +1047,40 @@ function render(){
   }
   if(tab==='map'){
     const rank={exp:4,'30':3,warn:2,ok:1,none:0},info={};
-    all.forEach(x=>{const k=x.p.spot;if(!k)return;const i=info[k]||(info[k]={n:0,w:'none'});i.n++;if(rank[x.c]>rank[i.w])i.w=x.c});
-    $('mapBox').innerHTML=`<p class="maph">${mapSel?esc(SPOT[mapSel]?.l||''):'칸을 누르면 들어 있는 약이 보여요'}</p>`+mapHTML(mapSel,info,true);
+    const cc={},mix={};all.forEach(x=>{x.cat=catOf(x.p);cc[x.cat]=(cc[x.cat]||0)+1;const k=x.p.spot;if(!k||!SPOT[k])return;const m=mix[k]||(mix[k]={});m[x.cat]=(m[x.cat]||0)+1;const i=info[k]||(info[k]={n:0,w:'none'});if(mapCat&&x.cat!==mapCat)return;i.n++;if(rank[x.c]>rank[i.w])i.w=x.c});
+    if(mapCat&&!cc[mapCat])mapCat='';
+    const mixT=k=>Object.entries(mix[k]||{}).sort((a,b)=>b[1]-a[1]);
+    for(const k in info){const t=mixT(k),n=t.reduce((s,x)=>s+x[1],0);if(mapCat){info[k].dim=!info[k].n;info[k].hl=!!info[k].n}else if(t.length&&t[0][1]*2>n&&t[0][0]!=='미분류')info[k].cat=CATSH[t[0][0]]||t[0][0]}   // 절반 넘게 한 분류면 그 이름을 칸에 표시
+    if(mapCat)for(const k in SPOT)if(!info[k])info[k]={n:0,w:'none',dim:true};
+    const top=mapCat?spotCats(mapCat):[],inTop=top.length?top[0][1]:0;
+    const head=mapSel?`${esc(SPOT[mapSel]?.l||'')}<small style="font-weight:400;color:var(--mut)"> · ${mixT(mapSel).map(([c,n])=>`${esc(c)} ${n}`).join(' · ')||'비어 있음'}</small>`:mapCat?`${esc(mapCat)} ${cc[mapCat]}종<small style="font-weight:400;color:var(--mut)">${top.length?` · 주로 ${esc(SPOT[top[0][0]].l)}(${inTop}종)${cc[mapCat]-inTop?`, 나머지 ${cc[mapCat]-inTop}종은 다른 자리`:''}`:' · 자리를 정한 약이 없어요'}</small>`:'칸을 누르면 들어 있는 약이, 분류를 누르면 그 약들이 있는 칸이 보여요';
+    $('mapBox').innerHTML=`<div class="lchips" style="margin:0 0 10px">${CATS.concat('미분류').filter(c=>cc[c]).map(c=>`<button type="button" data-mc="${esc(c)}" aria-pressed="${mapCat===c}">${esc(c)} ${cc[c]}</button>`).join('')}</div><p class="maph">${head}</p>`+mapHTML(mapSel,info,true);
   }
   const q=$('q').value.trim().toLowerCase();
   let rows=pool.filter(x=>!q||[x.p.name,x.p.alias,locOf(x.p),stoOf(x.p),x.p.stoLoc].join(' ').toLowerCase().includes(q));
-  if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel):[];
+  if(tab==='map')rows=mapSel?all.filter(x=>x.p.spot===mapSel&&(!mapCat||x.cat===mapCat)):mapCat?all.filter(x=>x.cat===mapCat):[];
   if(tab==='order')rows=rows.filter(x=>x.ord||x.ordd).sort((a,b)=>(a.ordd-b.ordd)||(b.out-a.out)||String(a.p.name||'').localeCompare(String(b.p.name||'')));
   if(tab==='chk'){
     const cr=rows.filter(x=>x.p.solo&&(!mapSel||x.p.spot===mapSel)).sort((a,b)=>(isDue(b.p)-isDue(a.p))||((a.p.chk||0)-(b.p.chk||0))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
-    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고친 뒤 눌러요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl&&x.p.noOrd!==true?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''}>${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
+    $('list').innerHTML=cr.length?`<p class="note">낱개 박스·안약처럼 수시로 확인할 약이에요. 실제 개수를 세어 맞으면 [맞아요], 다르면 − / + 로 고치거나 가운데 숫자를 눌러 적어요.</p>`+cr.map(x=>`<div class="ck${isDue(x.p)?' due':''}"><div><h3>${esc(x.p.name)}${ordTags(x)}</h3><small>${x.p.lvl?(x.p.pct==null?'잔량 미입력':'잔량 '+esc(x.p.pct)+'%')+' · 기준 '+esc(+x.p.lvlMin||25)+'% 이하 · ':''}${esc(chkLab(x.p))} · ${esc(+x.p.chkDays||7)}일마다 · ${!x.off&&(x.p.lvl?+x.p.min>0:true)?'주문 기준 '+esc(+x.p.min||0)+esc(un(x.p))+' 이하':(x.p.lvl&&x.p.noOrd!==true?'잔량으로 판단':'주문 알림 없음')}${locLine(x.p)}</small></div><div class="st"><button type="button" data-ck="m" data-pid="${esc(x.id)}" aria-label="한 상자 빼기">−</button><b${x.p.lvl?' hidden':''} data-cnt="${esc(x.id)}" role="button" title="눌러서 숫자로 맞추기">${esc(x.tot)}<small style="display:inline">${esc(un(x.p))}</small></b><button type="button" data-ck="p" data-pid="${esc(x.id)}" aria-label="한 상자 더하기">+</button></div>${x.p.lvl?`<div class="lv" aria-label="남은 양">${[100,75,50,25,10].map(v=>`<button type="button" data-ck="lv" data-v="${v}" data-pid="${esc(x.id)}" class="${x.p.pct===v?'on':''}">${v}%</button>`).join('')}</div>`:''}<button type="button" class="okb" data-ck="ok" data-pid="${esc(x.id)}">맞아요 (확인 완료)</button></div>`).join(''):(mapSel?'<div class="empty">이 칸에는 정기 확인 약이 없어요.</div>':'<div class="empty">정기 확인 품목이 없어요.<br>약을 눌러 "정기 확인"을 고르면 여기에 모여요.</div>');
     return}
   if(filter==='ord')rows=rows.filter(x=>x.need);
   if(filter==='exp')rows=rows.filter(x=>x.c==='exp');
   if(filter==='30')rows=rows.filter(x=>x.n!==null&&x.n>=0&&x.n<=30);
   if(filter==='warn')rows=rows.filter(x=>x.c==='warn'||x.c==='30');
-  if(tab!=='order')rows.sort((a,b)=>(b.need-a.need)||(b.out-a.out)||((a.n??1e9)-(b.n??1e9))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
-  $('list').innerHTML=rows.length?rows.map(x=>{const b=`<button class="it c-${x.c}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${ordTags(x)}${x.p.mode==='count'?'<span class="tag t-cnt">실사</span>':''}${x.p.solo?(isDue(x.p)?'<span class="tag t-due">확인 필요</span>':'<span class="tag t-chk">정기 확인</span>'):''}</h3><small>미개봉 ${esc(x.tot)}${esc(un(x.p))}${esc(accTxt(x.p))}${x.expd?' (만료 '+esc(x.expd)+' 포함 안 함)':''} / 최소 ${esc(+x.p.min||0)}${x.ls.length>1?' · 기한 '+esc(x.ls.length)+'종':''}${locLine(x.p)}</small></div><div class="r">${x.e?`<b>${dlab(x.n)}</b><small>${esc(short(x.e))}</small>`:'<small>재고 없음</small>'}</div></button>`;const sd=tab==='order'?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b}).join('')
-   :`<div class="empty">${tab==='map'?(mapSel?'이 칸에 지정된 약이 없어요. 약을 눌러 보관 위치에서 칸을 고르세요.':'위 그림에서 칸을 누르세요.'):Object.keys(P).length?(tab==='order'?'주문이 필요한 약이 없습니다.':'조건에 맞는 약이 없습니다.'):'아직 등록된 약이 없습니다.<br>입고 모드에서 약 상자 바코드를 찍어 시작하세요.'}</div>`;
+  if(tab==='map'&&mapCat&&!mapSel)rows.sort((a,b)=>String(locOf(a.p)||'힣').localeCompare(String(locOf(b.p)||'힣'),'ko')||String(a.p.name).localeCompare(String(b.p.name),'ko'));
+  else if(tab!=='order')rows.sort((a,b)=>(b.need-a.need)||(b.out-a.out)||((a.n??1e9)-(b.n??1e9))||String(a.p.name||'').localeCompare(String(b.p.name||'')));
+  $('list').innerHTML=rows.length?rows.map(x=>{const b=`<button class="it c-${x.c}" data-pid="${esc(x.id)}"><i></i><div><h3>${esc(x.p.name)}${ordTags(x)}${x.p.mode==='count'?'<span class="tag t-cnt">실사</span>':''}${x.p.solo?(isDue(x.p)?'<span class="tag t-due">확인 필요</span>':'<span class="tag t-chk">정기 확인</span>'):''}</h3><small>${countsIn(x.p)?'남은':'미개봉'} ${esc(qTxt(x.p,x.tot))}${esc(accTxt(x.p))}${x.expd?' (만료 '+esc(x.expd)+' 포함 안 함)':''} / 최소 ${esc(+x.p.min||0)}${x.ls.length>1?' · 기한 '+esc(x.ls.length)+'종':''}${locLine(x.p)}</small></div><div class="r">${x.e?`<b>${dlab(x.n)}</b><small>${esc(short(x.e))}</small>`:'<small>재고 없음</small>'}</div></button>`;const sd=tab==='order'?`<button type="button" data-ordq="${esc(x.id)}">${x.ordd?'주문 취소':'주문함'}</button>`:'';return sd?`<div class="orow${x.ordd?' done':''}">${b}<div class="sd">${sd}</div></div>`:b}).join('')
+   :`<div class="empty">${tab==='map'?(mapSel?'이 칸에 지정된 약이 없어요. 약을 눌러 보관 위치에서 칸을 고르세요.':'위에서 분류나 칸을 누르세요.'):Object.keys(P).length?(tab==='order'?'주문이 필요한 약이 없습니다.':'조건에 맞는 약이 없습니다.'):'아직 등록된 약이 없습니다.<br>입고 모드에서 약 상자 바코드를 찍어 시작하세요.'}</div>`;
 }
-const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-adj'],dis:['폐기','k-dis']};
+const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-adj'],dis:['폐기','k-dis'],conv:['단위 변경','k-adj'],merge:['약 합치기','k-adj']};
 async function renderLog(){
-  const rows=Object.entries(G).sort((a,b)=>b[1].t-a[1].t).slice(0,150);
+  const rows=Object.entries(G).filter(([,g])=>g&&g.t&&g.type!=='scan').sort((a,b)=>b[1].t-a[1].t).slice(0,200);
   const ids=[...new Set(rows.flatMap(([,g])=>[g.by,g.undoneBy]).filter(id=>id&&!(id in NAMES)&&!/ 자동$/.test(id)))];
   const nm=id=>id?(NAMES[id]||id):'';
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
-  $('list').innerHTML=rows.length?rows.map(([id,g])=>{const [lab,k]=TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'?`${g.from}→${g.to}`:(g.d>0?'+':'')+g.d;
-    return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)} · 기한 ${esc(short(g.exp))}${auto?' · '+(g.by==='처방 자동'?'💊 ':'')+esc(g.by):nm(g.by)?' · '+esc(nm(g.by)):''}${g.rxU?' · 처방 '+esc((g.rxU/100).toFixed(2).replace(/0$/,''))+'알':''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
+  $('list').innerHTML=rows.length?rows.map(([id,g])=>{const [lab,k]=TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'||g.type==='conv'?`${g.from}→${g.to}`:g.type==='merge'?'':g.type==='open'&&!g.d?(g.rxU?'':'새 통'):(g.d>0?'+':'')+g.d;
+    return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)}${g.exp?' · 기한 '+esc(short(g.exp)):''}${g.lt?' · 로트 '+esc(g.lt):''}${auto?' · '+(g.by==='처방 자동'?'💊 ':'')+esc(g.by):nm(g.by)?' · '+esc(nm(g.by)):''}${g.rxU?' · 처방 '+esc((g.rxU/100).toFixed(2).replace(/0$/,''))+'알':''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone||g.type==='conv'||g.type==='merge'?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
     :'<div class="empty">아직 기록이 없습니다.</div>';
   if(ids.length&&user?.profiles){ids.forEach(i=>NAMES[i]='');try{const ps=await user.profiles(ids);ids.forEach(i=>NAMES[i]=ps?.[i]?.name||'');if(tab==='log')renderLog()}catch{}}
 }
@@ -888,8 +1100,8 @@ function openPack(pid,code){const p=P[pid];if(!p)return;
   const r=packLeft(stat(pid));
   if(p.openAt&&r>0)ask('열려 있는 팩이 있어요',`기록상 열린 팩에 ${r}개가 남아 있어요. 새 팩을 열면 그 팩은 안 쓰는 걸로 보고 남은 ${r}개를 폐기로 기록해요.`,[['남은 것 폐기하고 새 팩 열기','pri',()=>{discardPack(pid);go()}]]);else go()}
 function packGuide(pid){const p=P[pid];if(!p)return;
-  ask('새 팩 바코드를 찍어 주세요',`${p.name}: 새 팩을 열 때는 바코드를 꼭 찍어야 21일 계산이 시작돼요. 스캐너로 찍거나, [사진으로 스캔]으로 팩 바코드를 사진 찍으면 돼요. 지금 '개봉' 모드로 바꿔 둘게요.`,[
-    ['바코드 찍으러 가기','pri',()=>{setMode('open');window.scrollTo({top:0,behavior:'smooth'});say(`${p.name} 새 팩 바코드를 찍어 주세요 (스캐너 또는 사진으로 스캔)`);setTimeout(()=>$('scanIn').focus(),300)}],
+  ask('새 팩 바코드를 찍어 주세요',`${p.name}: 새 팩을 열 때는 바코드를 꼭 찍어야 21일 계산이 시작돼요. 스캐너로 찍거나, [📷 카메라]로 비추면 돼요. 지금 '개봉' 모드로 바꿔 둘게요.`,[
+    ['바코드 찍으러 가기','pri',()=>{setMode('open');window.scrollTo({top:0,behavior:'smooth'});say(`${p.name} 새 팩 바코드를 찍어 주세요 (스캐너 또는 카메라)`);setTimeout(()=>$('scanIn').focus(),300)}],
     ['바코드 없이 그냥 열기','',()=>openPack(pid,null)]])}
 function discardPack(pid){const x=stat(pid),r=packLeft(x);let rem=r;for(const l of lotsOf(pid)){if(rem<=0)break;if(days(l.exp)<0)continue;const t=Math.min(l.qty,rem);if(t>0){changeLot(l.id,-t,'dis');rem-=t}}patchP(pid,{openAt:null});render();toast(`${P[pid].name}: 열린 팩 남은 ${r-rem}개 폐기`)}
 const kitPer=p=>p&&(p.kit||p.pill)?Math.max(1,Math.floor(+p.per)||1):1;
@@ -911,41 +1123,98 @@ function locChips(){[['pLoc','pLocChips'],['pSto','pStoChips']].forEach(([i,c])=
   const used=[...new Set(Object.values(P).flatMap(p=>[p.loc,p.stoLoc]).filter(Boolean))],list=[...new Set([...LOCDEF,...used])],cur=$(i).value.trim();
   $(c).innerHTML=list.map(l=>`<button type="button" data-lc="${esc(l)}" aria-pressed="${l===cur}">${esc(l)}</button>`).join('')})}
 [['pLoc','pLocChips'],['pSto','pStoChips']].forEach(([i,c])=>{$(c).addEventListener('click',e=>{const b=e.target.closest('[data-lc]');if(!b)return;$(i).value=$(i).value.trim()===b.dataset.lc?'':b.dataset.lc;locChips()});$(i).addEventListener('input',locChips)});
-function openP(pid,code){
-  editPid=pid;pendCode=code;const p=pid?P[pid]:{};editSnap=pid?clean(P[pid]):null;
+/* 세는 방법: '' 상자·병 / pill 낱알 / kit 검사 키트 */
+const kindVal=()=>document.querySelector('#pKind [aria-pressed=true]').dataset.v;
+function setKind(v,user){document.querySelectorAll('#pKind button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('pKitBox').hidden=v!=='kit';const u=v==='kit'?'개':'알';
+  $('pCntL').textContent=v==='kit'?'한 박스에 몇 개 들어 있나요':v==='pill'?'한 통에 몇 알 들어 있나요':'한 통에 몇 알 (알면 적어 두세요 · 처방 연결 때 바로 써요)';
+  $('pCntC').innerHTML=(v==='kit'?[1,5,10,20,24,25,50,100]:CNTS).map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('');$('pQtyL').textContent=v==='kit'?'박스 수':v==='pill'?'통 수':'상자 수';
+  if(user){const x=$('pUnit').value.trim();if(v&&(!x||/^(상자|통|병|알|개)$/.test(x)))$('pUnit').value=u;else if(!v&&/^(알|개)$/.test(x))$('pUnit').value=''}
+  if(v==='kit')drawLis()}
+/* LIS 에 실제로 들어오는 검사 항목(서버 PC 기록으로 확인한 이름). 전해질 Na·K·Cl 은 슬라이드 한 장이라 하나로, BUN/CRE 같은 계산값은 키트를 안 써서 뺐어요 */
+const LISN={'NX700|BUN-PS':'BUN','NX700|CRE-PS':'CREA','NX700|ALP-PS':'ALP','NX700|GPT-PS':'ALT(GPT)','NX700|GOT-PS':'AST(GOT)','NX700|GGT-PS':'GGT','NX700|IP-PS':'IP(인)','NX700|Ca-PS':'Ca','NX700|ALB-PS':'ALB','NX700|TP-PS':'TP','NX700|GLU-PS':'GLU','NX700|TCHO-PS':'T-CHO','NX700|TG-PS':'TG','NX700|TBIL-PS':'T-BIL','NX700|cCRP-PS':'CRP(개)','NX700|CPK-PS':'CPK','NX700|vLIP-PS':'LIPA','NX700|vAMY-PS':'AMYL','NX700|NH3-PS':'NH3','NX700|Na-PS':'Na·K·Cl','ISMART|run':'i-Smart 혈액가스·전해질','BC2800|run':'CBC (BC-2800)','AU10V|v-T4':'T4','AU10V|v-COR':'코르티솔','ANIKO|canine_cPL':'cPL(개 췌장염)','ANIKO|feline_fPL':'fPL(고양이 췌장염)','ANIKO|feline_fSAA':'fSAA','ANIKO|canine_cNT-proBNP':'NT-proBNP(개)','ANIKO|feline_fNT-proBNP':'NT-proBNP(고양이)','ANIKO|canine_SDMA':'SDMA(개)','ANIKO|feline_SDMA':'SDMA(고양이)'};
+/* 2026-12-06~23(18일) LIS 기록: [쓴 개수, 가장 바빴던 7일 동안 쓴 개수]. 검사 시약표와, 키트를 처음 만들 때 주문 기준 추천에 써요 */
+const LISD=18,LISU={'NX700|BUN-PS':[68,36],'NX700|CRE-PS':[61,31],'NX700|ALP-PS':[56,27],'NX700|GPT-PS':[54,25],'NX700|IP-PS':[53,28],'NX700|Ca-PS':[52,26],'NX700|GOT-PS':[42,19],'NX700|GGT-PS':[42,19],'NX700|ALB-PS':[34,18],'NX700|cCRP-PS':[27,15],'NX700|TCHO-PS':[18,11],'NX700|TG-PS':[17,10],'NX700|TP-PS':[15,8],'NX700|GLU-PS':[15,8],'NX700|TBIL-PS':[11,9],'NX700|vLIP-PS':[4,2],'NX700|vAMY-PS':[4,2],'NX700|CPK-PS':[3,2],'NX700|NH3-PS':[2,1],'NX700|Na-PS':[1,1],'ISMART|run':[60,30],'BC2800|run':[45,23],'AU10V|v-T4':[8,5],'AU10V|v-COR':[8,5],'ANIKO|canine_cPL':[5,4],'ANIKO|feline_fPL':[5,4],'ANIKO|feline_fSAA':[4,3],'ANIKO|feline_fNT-proBNP':[4,3],'ANIKO|canine_cNT-proBNP':[2,2],'ANIKO|feline_SDMA':[2,2],'ANIKO|canine_SDMA':[1,1]};
+const LISW=Object.fromEntries(Object.entries(LISU).map(([k,v])=>[k,v[1]]));
+/* 혈액가스: 한 팩 100개·21일(원장님 확인). 열린 팩은 21일이 지나면 버리니까, 안 뜯은 새 팩이 없으면(100개 이하) 바로 주문 */
+const LISP={'ISMART|run':{per:100,packDays:21,min:100}};
+let autoMin='';
+const LISCALC=/^NX700\|(GLOB|GLB|[A-Za-z]+_[A-Za-z]+)$/;   // 계산으로 나오는 값(BUN/CRE·GOT/GPT·ALB/GLB·Na/K·GLOB)
+const lisLab=k=>LISN[k]||String(k).replace('|',' · ');
+const lisSel=()=>$('pLis').value.split(',').map(kk).filter(Boolean);
+function drawLis(){const s=lisSel(),own={};Object.entries(P).forEach(([id,p])=>{if(id!==editPid)lisOf(p).forEach(k=>own[k]=p.name)});
+  $('pLisC').innerHTML=[...new Set([...Object.keys(LISN),...unkList(),...s])].map(k=>`<button type="button" data-lk="${esc(k)}" aria-pressed="${s.includes(k)}"${own[k]?` style="opacity:.45" title="${esc(own[k])}에 연결됨"`:''}>${esc(lisLab(k))}</button>`).join('');
+  const w=s.some(k=>LISP[k])?0:s.reduce((n,k)=>n+(LISW[k]||0),0),put=!editPid&&w&&!s.some(k=>LISP[k])&&(['0','1',''].includes($('pMin').value)||$('pMin').value===autoMin);if(put)$('pMin').value=autoMin=String(w);else if(!w&&autoMin&&$('pMin').value===autoMin){$('pMin').value=0;autoMin=''}
+  $('pLisW').textContent=w?`📊 12/6~23 기록에서 가장 바쁜 한 주에 ${w}개를 썼어요${put?` · 주문 기준을 ${w}개로 넣어 뒀어요(관리 설정에서 고쳐요)`:''}`:s.some(k=>LISP[k])?'🩸 열린 팩은 21일이 지나면 버리니까, 안 뜯은 새 팩이 없으면(100개 이하) 주문 알림이 떠요':''}
+/* 이 약에 붙은 바코드들 */
+let addTo=null;
+function renderCodes(){const el=$('pCodes'),p=editPid&&P[editPid];if(!p){el.hidden=true;return}el.hidden=false;const u=countsIn(p)?un(p):'알',bk=bunKind(p,p.name);
+  const ks=codeKeys(p).map(k=>({k,g:cKey(p.gtin)===k?p.gtin:k,c:(p.codes||{})[k]||{}}));
+  el.innerHTML=`<h3>바코드 ${ks.length?ks.length+'개':''}</h3>${ks.map(({k,g,c})=>`<div class="lg"><div><b>${esc(/^\d+$/.test(g)?g.replace(/^0(?=\d{13}$)/,''):g)}</b><small>${esc([+c.n>1?`📦 ${c.n}${bunU(p)} 묶음`:bk?`낱개 (1${un(p)})`:'',+c.per>0?`한 통 ${c.per}${u}`:+p.per>0&&g===p.gtin?`한 통 ${p.per}${u}`:bk?'':'한 통 수량 모름',c.nm||''].filter(Boolean).join(' · '))}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${bk?'':`<button type="button" data-cper="${esc(k)}">수량</button>`}<button type="button" data-cbun="${esc(k)}">묶음</button><button type="button" class="del" data-cdel="${esc(k)}">빼기</button></div></div>`).join('')||'<p class="sub">붙어 있는 바코드가 없어요.</p>'}<div class="acts"><button type="button" data-cadd="1">+ 이 약에 바코드 추가 (찍기)</button></div><p class="sub">같은 약의 다른 포장(30정·100정)이나 묶음 상자 바코드를 추가하면 재고가 한 약으로 모여요.</p>`}
+$('pCodes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!editPid)return;const pid=editPid,p=P[pid],k=b.dataset.cper||b.dataset.cdel||b.dataset.cbun;
+  if(b.dataset.cadd){addTo=pid;closeAll();window.scrollTo({top:0,behavior:'smooth'});say(`지금 찍는 바코드를 "${p.name}"에 추가해요 (개수는 안 바뀌어요)`);return}
+  const g=cKey(p.gtin)===k?p.gtin:k;
+  if(b.dataset.cbun){askNum({t:`이 바코드 하나에 몇 ${bunU(p)} 들어 있나요?`,p:`${p.name} · 낱개 바코드면 1, 10개 묶음 바코드면 10이에요. 이미 입고한 개수는 안 바뀌어요.`,def:bunOf(p,g),chips:[1,5,10,20,30],unit:bunU(p),btn:'저장',ok:n=>{addCode(pid,g,{n:n>1?n:null});editSnap=clean(P[pid]);renderCodes();render()}});return}
+  if(b.dataset.cper){askNum({t:'한 통에 몇 알(개) 들어 있나요?',p:p.name,def:(codeInf(p,g)||{}).per||p.per||'',chips:CNTS,unit:countsIn(p)?un(p):'알',ok:n=>{addCode(pid,g,{per:n});if(g===p.gtin){patchP(pid,{per:n});$('pCnt').value=n;editSnap=clean(P[pid])}renderCodes();render()}});return}
+  ask('이 바코드를 이 약에서 뺄까요?',`${p.name} · 바코드만 떼어 내요. 재고와 기록은 그대로예요. 다시 찍으면 새 바코드로 물어봐요.`,[['빼기','del',()=>{const c={...(P[pid].codes||{})};delete c[k];P[pid].codes=c;enq('DELETE',pathOf('products',pid)+'/codes/'+k);if(cKey(P[pid].gtin)===k)patchP(pid,{gtin:Object.keys(c)[0]||''});editSnap=clean(P[pid]);renderCodes();render()}]])});
+let pInf=null;
+/* 새로 등록할 때: 묶음 바코드일 수 있는 약이면 몇 개짜리인지 적는 칸을 보여 줘요 */
+function bunShow(){const nm=$('pName').value.trim()||(pInf&&pInf.name)||'',on=!editPid&&!!pendCode&&(isCase(pendCode.gtin)||(!!nm&&kindVal()===''&&bunKind({eye:eyeVal(),unit:$('pUnit').value.trim()},nm)));$('pBunB').hidden=!on;$('pSame').hidden=!(!editPid&&pendCode&&!pInf);bunDraw()}
+function bunDraw(){const n=Math.max(1,Math.floor(+$('pBun').value)||1),q=Math.max(0,Math.floor(+$('pQty').value)||0);if($('pBunB').hidden)return;$('pBunH').textContent=n>1?`묶음 ${q}개 × ${n} = ${q*n}개 입고돼요`:''}
+['pBun','pQty'].forEach(i=>$(i).addEventListener('input',bunDraw));
+$('pBunC').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){$('pBun').value=b.dataset.n;bunDraw()}});
+/* opt: {inf: 표준코드 목록에서 찾은 정보, preset: 미리 채울 값} */
+function openP(pid,code,opt){
+  pInf=opt?.inf||null;
+  editPid=pid;pendCode=code;const p=pid?P[pid]:(opt?.preset||{});editSnap=pid?clean(P[pid]):null;
   $('pTitle').textContent=pid?p.name:'새 약 등록';
   $('pCode').textContent=code?`${code.kind} 바코드 · ${code.gtin}`:(p.gtin?'바코드 '+p.gtin:'바코드 없음');
-  $('pName').value=p.name||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
+  $('pName').value=p.name||(pInf&&pInf.name)||'';setRadio(p.mode||'scan');setChk(!!p.solo);setLvl(!!p.lvl);$('pLvlN').value=p.lvlMin||25;$('pUnit').value=p.unit||'';$('pChkN').value=p.chkDays||7;
   $('pMin').value=p.min??1;$('pMax').value=p.max||'';$('pNoOrd').checked=pid?(p.noOrd===true||(p.noOrd===undefined&&!p.lvl&&!(+p.min>0))):false;$('pWarn').value=p.warn??90;$('pOpenD').value=p.openDays||'';$('pLoc').value=p.loc||'';$('pSto').value=p.stoLoc||'';locChips();$('pAlias').value=p.alias||'';pSpot=p.spot||'';pStoSpot=p.stoSpot||'';pTgt='use';drawPMap();
-  $('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
+  autoMin='';$('pFirst').hidden=!!pid;$('pMore').open=!!pid;$('pExp').value=code?.exp||'';$('pQty').value=1;$('pLot').value=code?.lot||'';hint('pExp','pHint');
   $('pDel').hidden=!pid;$('aiHint').textContent='';
-  $('pKit').checked=!!p.kit;$('pPackD').value=p.packDays||'';$('pPer').value=p.per||1;$('pLis').value=lisOf(p).join(', ');$('pKitBox').hidden=!p.kit;$('pPill').checked=!!p.pill;$('pPillPer').value=p.pill?(p.per||1):1;$('pPillBox').hidden=!p.pill;$('pRx').value=rxOf(p).join(', ');setEye(p.eye||'');$('pCat').value=p.cat||'';$('pOrdU').value=p.ordUnit||'';
-  renderLots();
-  $('pSheet').classList.add('on');
-  if(!pid&&code){lookup(code.gtin).then(r=>{if(!r||editPid||pendCode!==code)return;if(!$('pName').value){$('pName').value=r.name;$('pCode').textContent+=` · 표준코드 목록: ${r.co}`;if(!$('pExp').value&&document.activeElement!==$('pName'))dpOpen('pExp','pHint')}})}
-  setTimeout(()=>{if($('pSheet').contains(document.activeElement))return;if(pid||!$('pName').value)$('pName').focus();else if(!$('pExp').value)dpOpen('pExp','pHint')},60);
+  $('pPackD').value=p.packDays||'';$('pLis').value=lisOf(p).join(', ');setKind(p.kit?'kit':p.pill?'pill':'');$('pCnt').value=(pid?perOf(p):p.per||(pInf&&pInf.per))||'';$('pCntH').textContent=!pid&&pInf&&pInf.per?`표준코드 목록에서 채웠어요${pInf.pack?' ('+pInf.pack+')':''} · 상자 글자와 맞는지 확인하세요`:'';$('pRx').value=rxOf(p).join(', ');setEye(p.eye||'');$('pCat').value=p.cat||'';$('pOrdU').value=p.ordUnit||'';
+  if(!pid&&pInf&&pInf.co)$('pCode').textContent+=` · ${pInf.co}`;
+  $('pBun').value=1;$('pBunH').textContent='';renderLots();renderCodes();drawSug();bunShow();
+  $('pSheet').classList.add('on');$('pSheet').firstElementChild.scrollTop=0;
+  if(!pid&&code&&!pInf){lookup(code.gtin).then(r=>{if(!r||editPid||pendCode!==code||!$('pSheet').classList.contains('on'))return;pInf=r;bunShow();if(r.per&&!$('pCnt').value){$('pCnt').value=r.per;$('pCntH').textContent='표준코드 목록에서 채웠어요 · 상자 글자와 맞는지 확인하세요'}
+    if(!$('pName').value){$('pName').value=r.name;$('pCode').textContent+=` · ${r.co}`;drawSug();bunShow();if(!$('pExp').value&&document.activeElement!==$('pName'))dpOpen('pExp','pHint')}})}
+  setTimeout(()=>{if($('pSheet').contains(document.activeElement)||!$('pSheet').classList.contains('on'))return;if(pid){if(!matchMedia('(pointer:coarse)').matches)$('pName').focus()}else if(!$('pName').value)$('pName').focus();else if(!$('pExp').value&&!opt?.preset)dpOpen('pExp','pHint')},60);
 }
+/* 자리 추천: 같은 분류의 약이 모여 있는 칸. 약장을 분류대로 유지하기 쉽게 */
+const spotCats=c=>{const n={};Object.entries(P).forEach(([id,p])=>{if(id!==editPid&&p.spot&&SPOT[p.spot]&&!p.kit&&catOf(p)===c)n[p.spot]=(n[p.spot]||0)+1});return Object.entries(n).sort((a,b)=>b[1]-a[1])};
+function drawSug(){const el=$('pSug');if(kindVal()==='kit'){el.innerHTML='';return}
+  const c=$('pCat').value||catOf({name:$('pName').value,alias:$('pAlias').value,eye:eyeVal(),atc:pInf&&pInf.atc}),l=c==='미분류'?[]:spotCats(c).slice(0,3);
+  el.innerHTML=l.length?`<div class="sugp">📍 <b>${esc(c)}</b> 약이 모여 있는 자리예요. 누르면 그 칸으로 정해져요<br>${l.map(([k,n])=>`<button type="button" data-sp="${esc(k)}">${esc(SPOT[k].l)} (${n}종)</button>`).join('')}</div>`:''}
+$('pSug').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b){pSpot=b.dataset.sp;pTgt='use';drawPMap()}});
+['pName','pAlias'].forEach(i=>$(i).addEventListener('change',drawSug));$('pCat').addEventListener('change',drawSug);
+$('pKind').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setKind(b.dataset.v,true);drawSug();bunShow()}});
+$('pCntC').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){$('pCnt').value=b.dataset.n;$('pCntH').textContent=''}});
+$('pLisC').addEventListener('click',e=>{const b=e.target.closest('[data-lk]');if(!b)return;const s=lisSel(),k=b.dataset.lk,i=s.indexOf(k);
+  /* 새 상자를 찍고 검사 항목을 골랐는데 그 검사의 키트가 이미 있으면: 새로 만들지 않고 그 키트에 바코드만 붙여 입고 */
+  const ow=i<0&&!editPid&&pendCode?Object.keys(P).find(id=>P[id].kit&&lisOf(P[id]).includes(k)):null;
+  if(ow){const c=pendCode,inf=pInf;ask('이미 있는 키트예요',`${lisLab(k)} 검사는 "${P[ow].name}"에 연결돼 있어요. 이 상자가 그 키트면 바코드만 추가하고 입고해요.`,[['같은 키트예요 (바코드 추가하고 입고)','pri',()=>{closeAll();linkCode(ow,c,inf,'in')}],['다른 키트예요 (새로 등록)','',()=>{const t=lisSel();t.push(k);$('pLis').value=t.join(', ');drawLis()}]]);return}if(i>=0)s.splice(i,1);else s.push(k);$('pLis').value=s.join(', ');drawLis()});$('pLis').addEventListener('input',drawLis);
 /* ---------- 이름 자동완성: 병원 등록 약 + 동물용의약품 허가목록(농림축산검역본부 2025-09-25) ---------- */
 let VET=null,sugT=0;
 const loadVet=()=>VET||(VET=fetch('vet.json').then(r=>r.ok?r.json():[]).catch(()=>{VET=null;return[]}));
 async function suggest(){
   const q=$('pName').value.trim().toLowerCase();
   if(q.length<2||document.activeElement!==$('pName')){$('sug').hidden=true;return}
-  const mine=(editPid||pendCode)?[]:Object.entries(P).filter(([,p])=>(p.name+' '+(p.alias||'')).toLowerCase().includes(q)).slice(0,4)
-    .map(([id,p])=>`<button type="button" data-pid="${esc(id)}"><span class="mine">${esc(p.name)}</span><small>병원에 등록된 약 · 이 약에 입고</small></button>`);
+  const mine=editPid?[]:Object.entries(P).filter(([,p])=>(p.name+' '+(p.alias||'')).toLowerCase().includes(q)).slice(0,4)
+    .map(([id,p])=>`<button type="button" data-pid="${esc(id)}"><span class="mine">${esc(p.name)}</span><small>병원에 등록된 약 · ${pendCode?'같은 약이면 눌러서 바코드 추가':'이 약에 입고'}</small></button>`);
   const v=await loadVet();if($('pName').value.trim().toLowerCase()!==q)return;
   const hit=[];for(const r of v){if(r[0].toLowerCase().includes(q)||r[1].toLowerCase().includes(q)){hit.push(r);if(hit.length>=25)break}}
   hit.sort((a,b)=>(a[3]>b[3]?-1:a[3]<b[3]?1:0)||(a[0].toLowerCase().indexOf(q)-b[0].toLowerCase().indexOf(q)));
   const vt=hit.slice(0,8).map(r=>`<button type="button" data-ko="${esc(r[0])}" data-en="${esc(r[1])}">${esc(r[0])}<small>${esc([r[1],r[2],r[3]==='Q'?'의약외품':'동물용의약품'].filter(Boolean).join(' · '))}</small></button>`);
   const all=mine.concat(vt);$('sug').innerHTML=all.join('');$('sug').hidden=!all.length;
 }
-$('pName').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(suggest,150)});
+$('pName').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(suggest,150);bunShow()});
 $('pName').addEventListener('focus',loadVet,{once:true});
 $('pName').addEventListener('blur',()=>setTimeout(()=>$('sug').hidden=true,200));
 $('sug').addEventListener('pointerdown',e=>e.preventDefault());
 $('sug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('sug').hidden=true;
-  if(b.dataset.pid){const pid=b.dataset.pid;closeAll();openIn(pid,null);return}
-  $('pName').value=b.dataset.ko;if(b.dataset.en&&!$('pAlias').value)$('pAlias').value=b.dataset.en;
+  if(b.dataset.pid){const pid=b.dataset.pid,c=pendCode,i=pInf;closeAll();if(c)linkCode(pid,c,i,'in');else openIn(pid,null);return}
+  $('pName').value=b.dataset.ko;if(b.dataset.en&&!$('pAlias').value)$('pAlias').value=b.dataset.en;bunShow();
   if(!$('pFirst').hidden&&!$('pExp').value)dpOpen('pExp','pHint')});
 function drawPMap(){$('pMap').innerHTML=mapHTML(pSpot,null,false,pStoSpot);
   const u=pSpot&&SPOT[pSpot]?SPOT[pSpot].l:'',s=pStoSpot&&SPOT[pStoSpot]&&pStoSpot!==pSpot?SPOT[pStoSpot].l:'';
@@ -958,7 +1227,8 @@ $('pMap').addEventListener('click',e=>{const b=e.target.closest('[data-spot]');i
 function renderLots(){
   const el=$('pLots');if(!editPid){el.hidden=true;return}
   el.hidden=false;const ls=lotsOf(editPid);
-  el.innerHTML=`<h3>미개봉 재고 (기한별)</h3>${ls.length?ls.map(l=>{const n=days(l.exp);return `<div class="lot"><div><b>${esc(l.exp)}</b><small>${dlab(n)}${l.lot?' · 로트 '+esc(l.lot):''}</small></div><button type="button" data-lm="${esc(l.id)}" aria-label="한 상자 빼기">−</button><span class="q">${esc(l.qty)}</span><button type="button" data-lp="${esc(l.id)}" aria-label="한 상자 더하기">+</button><button type="button" class="del" data-ld="${esc(l.id)}">폐기</button></div>`}).join(''):'<p class="sub">미개봉 재고가 없습니다.</p>'}<div class="acts"><button type="button" id="addLot">+ 기한 추가(입고)</button></div><p class="sub">−/+ 는 실사 조정으로 기록됩니다.</p>`;
+  const lp=P[editPid],lx=stat(editPid);
+  el.innerHTML=`<h3>${countsIn(lp)?'남은 재고':'미개봉 재고'} (기한별)</h3><div class="acts" style="margin:0 0 6px;align-items:center"><span class="nq" style="margin:0;flex:1">${esc(qTxt(lp,lx.tot))}</span><button type="button" id="cntBtn" class="pri" style="flex:none">개수 맞추기</button></div>${ls.length?ls.map(l=>{const n=days(l.exp);return `<div class="lot"><div><b>${esc(l.exp)}</b><small>${dlab(n)}${l.lot?' · 로트 '+esc(l.lot):''}</small></div><button type="button" data-lm="${esc(l.id)}" aria-label="한 상자 빼기">−</button><span class="q">${esc(l.qty)}</span><button type="button" data-lp="${esc(l.id)}" aria-label="한 상자 더하기">+</button><button type="button" class="del" data-ld="${esc(l.id)}">폐기</button></div>`}).join(''):'<p class="sub">미개봉 재고가 없습니다.</p>'}<div class="acts"><button type="button" id="addLot">+ 기한 추가(입고)</button></div><p class="sub">−/+ 는 실사 조정으로 기록됩니다.</p>`;
 }
 function hint(inp,out){const e=parseExp($(inp).value);$(out).textContent=e?`${e} · ${dlab(days(e))}`:($(inp).value?'날짜 형식을 확인하세요':'')}
 $('pExp').addEventListener('input',()=>hint('pExp','pHint'));
@@ -987,17 +1257,17 @@ $('pExp').addEventListener('click',()=>dpOpen('pExp','pHint'));
 $('iExp').addEventListener('click',()=>dpOpen('iExp','iHint'));
 $('pMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setRadio(b.dataset.v);if(b.dataset.v==='count')setChk(true)}});
 $('pLvlC').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$('pLvlN').value=b.dataset.p});
-$('pPill').addEventListener('change',()=>{$('pPillBox').hidden=!$('pPill').checked;if($('pPill').checked){if($('pKit').checked){$('pKit').checked=false;$('pKitBox').hidden=true}if(!$('pUnit').value.trim())$('pUnit').value='알'}});
-$('pKit').addEventListener('change',()=>{if($('pKit').checked&&$('pPill').checked){$('pPill').checked=false;$('pPillBox').hidden=true}$('pKitBox').hidden=!$('pKit').checked;if($('pKit').checked&&!$('pUnit').value.trim())$('pUnit').value='개'});
 $('pLvl').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setLvl(b.dataset.v==='1')});
 $('pChk').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setChk(b.dataset.v==='1')});
-$('pEye').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setEye(b.dataset.v)});
+$('pEye').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setEye(b.dataset.v);bunShow()}});
 $('pf').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('pName').value.trim();if(!name)return;
   const base=editPid?P[editPid]:{gtin:pendCode?pendCode.gtin:'',created:Date.now()};
   const o={...base,name,mode:radioVal(),solo:chkVal()||lvlVal(),lvl:lvlVal(),lvlMin:Math.min(100,Math.max(1,+$('pLvlN').value||25)),unit:$('pUnit').value.trim(),chkDays:Math.max(1,+$('pChkN').value||7),min:Math.max(0,+$('pMin').value||0),noOrd:$('pNoOrd').checked,max:Math.max(0,+$('pMax').value||0),warn:Math.max(1,+$('pWarn').value||90),openDays:+$('pOpenD').value||0,loc:$('pLoc').value.trim(),stoLoc:$('pSto').value.trim(),alias:$('pAlias').value.trim(),spot:pSpot,stoSpot:pStoSpot===pSpot?'':pStoSpot};
-  o.kit=$('pKit').checked?true:undefined;o.packDays=o.kit&&+$('pPackD').value>0?Math.floor(+$('pPackD').value):undefined;o.pill=!o.kit&&$('pPill').checked?true:undefined;o.per=o.kit?Math.max(1,Math.floor(+$('pPer').value)||1):o.pill?Math.max(1,Math.floor(+$('pPillPer').value)||1):undefined;
+  const kind=kindVal(),cnt=Math.max(0,Math.floor(+$('pCnt').value||0));
+  if(kind==='pill'&&!cnt){$('pCntH').textContent='한 통에 몇 알인지 적어 주세요. 처방이 나갈 때 이 수로 계산해요';$('pCnt').focus();return}
+  o.kit=kind==='kit'?true:undefined;o.packDays=o.kit&&+$('pPackD').value>0?Math.floor(+$('pPackD').value):undefined;o.pill=kind==='pill'?true:undefined;o.per=cnt||(kind?1:undefined);
   if(!o.pill)o.rxAcc=undefined;
   o.cat=$('pCat').value||undefined;o.eye=eyeVal()||undefined;o.ordUnit=o.eye&&+$('pOrdU').value>0?Math.floor(+$('pOrdU').value):undefined;
   {const rs=$('pRx').value.split(',').map(kk).filter(Boolean);o.rx=rs.length?Object.fromEntries(rs.map(k=>[k,1])):undefined}
@@ -1006,40 +1276,60 @@ $('pf').addEventListener('submit',e=>{
     const exp=parseExp($('pExp').value),qty=Math.max(0,+$('pQty').value||0);
     if(qty>0&&!exp){$('pHint').textContent='유통기한을 선택하세요(재고가 없으면 상자 수 0)';dpOpen('pExp','pHint');return}
     const same=!pendCode&&Object.keys(P).find(k=>String(P[k].name||'').trim().toLowerCase()===name.toLowerCase());
+    /* 바코드는 다른데 이름이 같은 약이 이미 있으면, 두 번 등록되지 않게 한 번 물어봐요 */
+    const twin=pendCode&&!pForce&&Object.keys(P).find(k=>nmHead(P[k].name)===nmHead(name)&&sameName(P[k].name,name));
+    if(twin){const c=pendCode,i={...(pInf||{name:''}),per:cnt||(pInf&&pInf.per)||0};ask('같은 이름의 약이 이미 있어요',`"${P[twin].name}"이(가) 등록돼 있어요. 같은 약의 다른 포장이면 바코드만 추가하는 게 좋아요(재고가 한 약으로 모여요).`,[['같은 약이에요 (바코드 추가)','pri',()=>{closeAll();linkCode(twin,c,i,'in')}],['다른 약이에요 (따로 등록)','',()=>{pForce=true;$('pf').dispatchEvent(new Event('submit',{cancelable:true}));pForce=false}]]);return}
+    if(pendCode&&isCase(pendCode.gtin)&&!(+$('pBun').value>1)){$('pBunH').textContent='묶음 상자 바코드예요. 안에 몇 개 들어 있는지 적어 주세요';$('pBun').focus();return}
     const pid=same||(pendCode?.gtin?'g'+pendCode.gtin.replace(/\W/g,'_'):rid('p'));
-    if(!same)put('products',pid,o);
-    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim());const g=changeLot(lid,qty*kitPer(o),'in',null,{...(pendCode?.serial?{serials:[...(L[lid].serials||[]),pendCode.serial].slice(-300)}:{}),sn:pendCode?.serial||''});toast(`${name} 입고 +${qty} · ${short(exp)}${o.stoLoc&&o.stoLoc!==locOf(o)?' · 새 상자는 '+o.stoLoc+'에 두세요':''}`,G[g].grp)}
+    const bun=$('pBunB').hidden?1:Math.max(1,Math.floor(+$('pBun').value)||1);
+    if(pendCode?.gtin)o.codes={[cKey(pendCode.gtin)]:{...(cnt?{per:cnt}:{}),...(bun>1?{n:bun}:{}),nm:pInf?pInf.name:'',...(pInf&&pInf.atc?{atc:pInf.atc}:{}),t:Date.now()}};
+    if(!same)put('products',pid,o);const q=P[pid]||o;
+    if(qty>0){const lid=findOrMakeLot(pid,exp,$('pLot').value.trim(),pendCode?.mfg);const nu=qty*(pendCode?unitsOf(q,pendCode.gtin):kitPer(q)),g=changeLot(lid,nu,'in',null,{...(pendCode?.serial?{serials:[...(L[lid].serials||[]),pendCode.serial].slice(-300)}:{}),sn:pendCode?.serial||'',code:pendCode});rinAdd(pid,pendCode,nu,exp,G[g].grp);toast(`${name} 입고 +${qTxt(q,nu)} · ${short(exp)}${stoOf(q)?' · 새 상자는 '+stoOf(q)+'에 두세요':''}`,G[g].grp)}
     else say(`${name} 등록됨`);
   }else{const f={};const sn0=editSnap||base;for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(sn0[k]))f[k]=o[k];
-    if(!P[editPid]){say('이 약은 이미 삭제됐어요');closeAll();render();return}patchP(editPid,f);say(`${name} 저장됨`)}
+    const pid=editPid,p0=P[pid];if(!p0){say('이 약은 이미 삭제됐어요');closeAll();render();return}
+    if(countsIn(p0)!==!!kind){   // 세는 단위가 바뀜: 재고·주문 기준도 함께
+      const per=kind?o.per:kitPer(p0),tot=Object.values(L).reduce((s,l)=>s+(l.pid===pid&&l.qty>0?l.qty:0),0),u0=un(p0),u1=kind==='kit'?'개':'알';
+      const run=keep=>{const g={...f};['kit','pill','per','rxAcc'].forEach(k=>delete g[k]);convUnit(pid,kind,per,keep);patchP(pid,g);closeAll();render();say(`${name} 저장됨`);if(kind)openCnt(pid)};
+      if(tot>0&&per>1){ask('재고도 같이 바꿀까요?',kind?`${name} · 지금 ${tot}${u0}로 적혀 있어요. 한 ${kind==='kit'?'박스':'통'}에 ${per}${u1}이면 ${tot*per}${u1}이에요. 주문 기준도 같은 비율로 바꿔요.`:`${name} · 지금 ${qTxt(p0,tot)}이에요. 상자로 세면 ${Math.floor(tot/per)}상자가 돼요. 남는 낱알은 지워져요.`,
+        [[kind?`${tot*per}${u1}로 바꾸기`:`${Math.floor(tot/per)}상자로 바꾸기`,'pri',()=>run(false)],[`숫자는 그대로 두기 (${tot}${kind?u1:'상자'})`,'',()=>run(true)]]);return}
+      run(false);return}
+    patchP(pid,f);if(cnt&&p0.gtin&&(codeInf(p0,p0.gtin)||{}).per!==cnt)addCode(pid,p0.gtin,{per:cnt});say(`${name} 저장됨`)}
   closeAll();render();
 });
 $('pLots').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='addLot'){const pid=editPid;closeAll();openIn(pid,null);return}
+  if(b.id==='cntBtn'){const pid=editPid;closeAll();openCnt(pid);return}
   const lm=b.dataset.lm,lp=b.dataset.lp,ld=b.dataset.ld;
   if(lm||lp){changeLot(lm||lp,lm?-1:1,'adj');renderLots();render()}
-  if(ld){const l=L[ld];ask('이 기한 재고를 폐기할까요?',`${P[l.pid].name} ${l.exp} · ${l.qty}상자를 0으로 만듭니다. 기록·취소 탭에서 되돌릴 수 있어요.`,[['폐기','del',()=>{const g=changeLot(ld,-l.qty,'dis');renderLots();render();toast(`${P[l.pid].name} ${short(l.exp)} 폐기`,G[g].grp)}]])}
+  if(ld){const l=L[ld];ask('이 기한 재고를 폐기할까요?',`${P[l.pid].name} ${l.exp} · ${l.qty}${un(P[l.pid])}를 0으로 만듭니다. 기록·취소 탭에서 되돌릴 수 있어요.`,[['폐기','del',()=>{const g=changeLot(ld,-l.qty,'dis');renderLots();render();toast(`${P[l.pid].name} ${short(l.exp)} 폐기`,G[g].grp)}]])}
 });
 $('pDel').addEventListener('click',()=>{const pid=editPid,p=P[pid];ask('약을 목록에서 삭제할까요?',`${p.name}와 남은 재고 기록이 모두 사라집니다. 되돌릴 수 없어요.`,[['삭제','del',()=>{Object.keys(L).filter(k=>L[k].pid===pid).forEach(k=>drop('lots',k));drop('products',pid);closeAll();render();say(`${p.name} 삭제됨`)}]])});
 
 /* ---------- 일반 바코드 입고 시트 ---------- */
-let inPid=null,inCode=null;
+let inPid=null,inCode=null,inUn=[];   // inUn: 묶음으로 바꿔 넣으면서 취소할 낱개 기록
+function iPerDraw(){const p=P[inPid];if(!p)return;const q=Math.max(1,Math.floor(+$('iQty').value)||1),c=countsIn(p),bn=inCode?bunOf(p,inCode.gtin):1,t=total(inPid),u=un(p);
+  $('iPerHint').textContent=c?`${q*Math.max(1,+$('iPer').value||1)}${u} 더해져요`:'';$('iBun').hidden=c||bn<2;$('iBun').textContent=bn>1?`📦 ${bn}${u} 묶음 바코드예요 · ${q*bn}${u} 더해져요 (${t} → ${t+q*bn}${u})`:''}
+['iQty','iPer'].forEach(i=>$(i).addEventListener('input',iPerDraw));
 function openIn(pid,code){
   inPid=pid;inCode=code;$('iTitle').textContent=P[pid].name+' 입고';
   const ls=Object.values(L).filter(l=>l.pid===pid).map(l=>l.exp);const ex=[...new Set(ls)].filter(e=>days(e)>=-30).sort().slice(-4);
   $('iChips').innerHTML=ex.map(e=>`<button type="button" data-e="${esc(e)}">${esc(e)}</button>`).join('');
-  $('aiHintI').textContent='';$('iExp').value=code?.exp||'';$('iQty').value=1;$('iLot').value=code?.lot||'';$('iPerHint').textContent=(P[pid].kit||P[pid].pill)?`한 통에 ${kitPer(P[pid])}${un(P[pid])}씩 더해져요`:'';hint('iExp','iHint');
+  $('aiHintI').textContent='';$('iExp').value=code?.exp||'';$('iQty').value=1;$('iLot').value=code?.lot||'';hint('iExp','iHint');
+  const p=P[pid],c=countsIn(p);$('iSub').textContent=code?.exp?'바코드에서 유통기한을 읽었어요. 개수를 확인하고 입고를 누르세요.':code?'이 바코드에는 유통기한이 없어요. 상자에 적힌 기한을 골라 주세요. (상자에 네모난 점무늬 바코드가 있으면 그걸 찍는 게 빨라요)':'유통기한과 개수를 적어 주세요.';
+  inUn=[];const bn=code?bunOf(p,code.gtin):1;$('iQtyL').textContent=bn>1?'묶음 수':bunU(p)+' 수';$('iPerB').hidden=!c;$('iPerL').textContent=bn>1?`한 묶음(${bn}${bunU(p)})에 몇 ${un(p)}`:`한 ${packU(p)}에 몇 ${un(p)}`;$('iPer').value=c?unitsOf(p,code?.gtin):'';iPerDraw();
   $('iSheet').classList.add('on');
 }
 $('iChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('iExp').value=b.dataset.e;hint('iExp','iHint')}});
 $('iExp').addEventListener('input',()=>hint('iExp','iHint'));
 $('inf').addEventListener('submit',e=>{
   e.preventDefault();const exp=parseExp($('iExp').value);if(!exp){$('iHint').textContent='유통기한을 선택하세요';dpOpen('iExp','iHint');return}
-  const n=Math.max(1,+$('iQty').value||1);const lid=findOrMakeLot(inPid,exp,$('iLot').value.trim());
-  const sn=inCode?.serial||'';
-  if(hasSn(inPid,sn)){closeAll();dupAlert(P[inPid].name);return}
-  const g=changeLot(lid,n*kitPer(P[inPid]),'in',null,sn?{serials:[...(L[lid].serials||[]),sn].slice(-300),sn}:undefined);closeAll();render();toast(`${P[inPid].name} 입고 +${n*kitPer(P[inPid])} · ${short(exp)} (미개봉 ${total(inPid)})${inGuide(P[inPid])}`,G[g].grp);
+  const p=P[inPid];if(!p){closeAll();return}const n=Math.max(1,Math.floor(+$('iQty').value)||1),sn=inCode?.serial||'';
+  if(sn&&!inCode.guess&&boxOf(inPid,sn).in){closeAll();dupAlert(p.name);return}
+  const lid=findOrMakeLot(inPid,exp,$('iLot').value.trim(),inCode?.mfg),u=countsIn(p)?Math.max(1,Math.floor(+$('iPer').value)||1):unitsOf(p,inCode?.gtin);
+  if(countsIn(p)&&inCode&&u!==unitsOf(p,inCode.gtin)&&!(+(codeInf(p,inCode.gtin)||{}).n>1))addCode(inPid,inCode.gtin,{per:u});   // 이 바코드의 한 통 수량을 기억
+  const g=changeLot(lid,n*u,'in',null,{...(sn?{serials:[...(L[lid].serials||[]),sn].slice(-300),sn}:{}),code:inCode});rinAdd(inPid,inCode,n*u,exp,G[g].grp);if(inUn.length)undoAll(inUn);inUn=[];closeAll();render();toast(`${p.name} 입고 +${qTxt(p,n*u)} · ${short(exp)}${days(exp)<0?' ⚠ 기한이 지난 것이에요':''} · 남은 ${qTxt(p,total(inPid))}${inGuide(p)}`,G[g].grp);
 });
 
 /* ---------- 약장 추가·수정 ---------- */
@@ -1058,23 +1348,25 @@ $('zDel').addEventListener('click',()=>{const id=zEdit,z=Z[id],pre=`Z:${id}-`,ps
 
 /* ---------- 새 키트 알림: 서버 PC의 LIS가 처음 보는 항목을 보내면 여기 떠요 ---------- */
 const unkList=()=>{const u=(T&&T.kitunk)||{},have=new Set();Object.values(P).forEach(p=>lisOf(p).forEach(k=>have.add(k)));
-  return Object.keys(u).filter(k=>!have.has(k)&&u[k]&&typeof u[k]==='object').sort((a,b)=>(u[b].t||0)-(u[a].t||0))};
+  return Object.keys(u).filter(k=>!have.has(k)&&u[k]&&typeof u[k]==='object'&&!u[k].ign&&!LISCALC.test(k)).sort((a,b)=>(u[b].t||0)-(u[a].t||0))};
+/* 키트·약을 안 쓰는 항목(계산값·처치비 등)은 다시 안 물어보게 표시만 해 둬요 */
+function ignUnk(col,key){if(T[col]&&T[col][key])T[col][key].ign=1;enq('PATCH','core/'+col+'/'+kk(key),{ign:1})}
 function renderUnk(){try{renderRxUnk()}catch(e){}const b=$('kitUnk');if(!b)return;const ks=unkList();b.hidden=!ks.length;
   if(ks.length)b.textContent=`🧪 처음 보는 검사 항목 ${ks.length}개가 LIS에서 왔어요 · 눌러서 키트 연결`}
 let kKey='';
 function openUnk(){const ks=unkList();if(!ks.length){closeAll();return}
   kKey=ks[0];const n=(T.kitunk[kKey].n||0);
-  $('kSub').textContent=`LIS 항목 ${kKey} 이(가) ${n}번 왔어요 (남은 ${ks.length}개). 어떤 키트를 쓴 건가요?`;
+  $('kSub').textContent=`검사 항목 "${lisLab(kKey)}" 이(가) ${n}번 왔어요 (남은 ${ks.length}개). 어떤 키트를 쓴 건가요?`;
   const kits=Object.keys(P).filter(k=>P[k].kit).sort((a,b)=>String(P[a].name).localeCompare(String(P[b].name),'ko'));
   $('kSel').innerHTML='<option value="">+ 새 키트로 등록</option>'+kits.map(k=>`<option value="${esc(k)}">${esc(P[k].name)}</option>`).join('');
-  $('kName').value='';$('kPer').value=1;$('kMin').value=0;$('kNew').hidden=false;
+  $('kName').value=LISN[kKey]?`${LISN[kKey]} ${/^NX700/.test(kKey)?'슬라이드':'키트'}`:'';$('kPer').value=(LISP[kKey]||{}).per||1;$('kMin').value=(LISP[kKey]||{}).min||LISW[kKey]||0;$('kNew').hidden=false;
   $('kSheet').classList.add('on');setTimeout(()=>{if($('kSheet').classList.contains('on'))$('kName').focus()},60)}
 $('kitUnk').addEventListener('click',openUnk);
 $('kSel').addEventListener('change',()=>{$('kNew').hidden=!!$('kSel').value});
 $('kf').addEventListener('submit',e=>{e.preventDefault();const key=kk(kKey);let pid=$('kSel').value,name='';
   if(!pid){name=$('kName').value.trim();if(!name){$('kName').focus();return}
     const min=Math.max(0,+$('kMin').value||0);pid=rid('p');
-    put('products',pid,{name,mode:'scan',unit:'개',kit:true,per:Math.max(1,Math.floor(+$('kPer').value)||1),min,noOrd:!(min>0),created:Date.now(),lis:{[key]:1}});
+    put('products',pid,{name,mode:'scan',unit:'개',kit:true,per:Math.max(1,Math.floor(+$('kPer').value)||1),min,noOrd:!(min>0),created:Date.now(),lis:{[key]:1},...(LISP[key]?{packDays:LISP[key].packDays}:{})});
   }else{const p=P[pid];name=p.name;p.lis={...(p.lis||{}),[key]:1};enq('PATCH',pathOf('products',pid)+'/lis',{[key]:1})}
   enq('DELETE','core/kitunk/'+key);if(T.kitunk)delete T.kitunk[kKey];
   closeAll();render();say(`${name} · LIS 항목 ${key} 연결됨`);
@@ -1083,48 +1375,105 @@ $('kf').addEventListener('submit',e=>{e.preventDefault();const key=kk(kKey);let 
 
 /* ---------- 새 처방 약 알림: 서버 PC가 처음 보는 처방 이름을 core/rxunk/<키> 에 {n,t} 로 올려요 ---------- */
 const rxUnkList=()=>{const u=(T&&T.rxunk)||{},have=new Set();Object.values(P).forEach(p=>rxOf(p).forEach(k=>have.add(k)));
-  return Object.keys(u).filter(k=>!have.has(k)&&u[k]&&typeof u[k]==='object').sort((a,b)=>(u[b].t||0)-(u[a].t||0))};
+  return Object.keys(u).filter(k=>!have.has(k)&&u[k]&&typeof u[k]==='object'&&!u[k].ign).sort((a,b)=>(u[b].t||0)-(u[a].t||0))};
 function renderRxUnk(){const b=$('rxUnk');if(!b)return;const ks=rxUnkList();b.hidden=!ks.length;
   if(ks.length)b.textContent=`💊 처음 보는 처방 약 ${ks.length}개가 왔어요 · 눌러서 약 연결`}
-let rKey='';
-function fillRSel(){const q=$('rQ').value.trim().toLowerCase();
-  const ids=Object.keys(P).filter(k=>P[k]&&P[k].name&&!P[k].kit&&(!q||[P[k].name,P[k].alias].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(P[a].name).localeCompare(String(P[b].name),'ko'));
-  $('rSel').innerHTML='<option value="">+ 새 약으로 등록</option>'+ids.map(k=>`<option value="${esc(k)}">${esc(P[k].name)}${P[k].pill?' (낱알)':''}</option>`).join('');
-  $('rSel').value='';$('rNew').hidden=false}
+let rKey='',cntAfter='';
+/* 처방전은 영문 성분명, 약장은 한글 이름이라 짝을 찾아 맨 위에 올려 줘요(추천일 뿐, 고르는 건 사람이 해요) */
+const INGR='gabapentin:가바펜틴,네오펜틴,뉴론틴|pregabalin:프레가발린|cephalexin,cefalexin:세팔렉신,세파렉신,팔렉신|cefixime:세픽심|cefpodoxime:세프포독심|cefazolin:세파졸린|amoxicillin:아목시실린,아모크라,오구멘틴|clavulan:클라불란,아모크라,오구멘틴|ampicillin:암피실린,앰씰린|doxycycline:독시|minocycline:미노사이클린,미노씬|metronidazole:메트로니다졸,후라시닐|tinidazole:티니다졸|clindamycin:클린다마이신,훌그램|azithromycin:아지트로마이신,지스로맥스|clarithromycin:클래리|enrofloxacin:엔로,바이트릴|marbofloxacin:마보,마르보|ciprofloxacin:시프로,프로딘|trimethoprim,sulfamethoxazole:셉트린,설파메톡|nitrofurantoin:니트로푸란토인|famciclovir:팜시클로비르,팜시트|itraconazole:이트라코나졸,스포나졸|ketoconazole:케토코나졸|fluconazole:플루코나졸|terbinafine:테르비나핀|prednisolone,prednisone:프레드니,소론도|methylprednisolone:메틸프레드니|dexamethasone:덱사|budesonide:부데소니드|cyclosporin,ciclosporin:사이클로스포린,사이폴|mycophenolate:미코페놀,셀셉트|azathioprine:아자티오프린,이무테라,이뮤란|leflunomide:레플루노미드,류마이드|oclacitinib:오클라시티니브,아포퀠|chlorambucil:클로람부실|toceranib:팔라디아,palladia|famotidine:파모티딘|omeprazole:오메프라졸,오엠피|esomeprazole:에스오메|pantoprazole:판토|sucralfate:수크랄|misoprostol:미소프로스톨,가스토텍|maropitant:마로피턴,세레니아|ondansetron:온단세트론|metoclopramide:메토클로프라미드,맥페란|mosapride:모사프리드,가스모틴|sulfasalazine:설파살라진,조피린|mirtazapine:미르타자핀,레메론|trazodone:트라조돈|amitriptyline:아미트립,아미트리프|fluoxetine:플루옥세틴|phenobarbital:페노바르비탈|levetiracetam:레비티라세탐,레베티라세탐,케프라|zonisamide:조니사미드,엑세그란|potassium bromide,kbr:브로마이드,kbr|tramadol:트라마돌,트리돌|codeine:코데,코데닝|piroxicam:피록시캄|meloxicam:멜록시캄,메타캄|carprofen:카프로펜,리마딜|firocoxib:피로콕시브,프레비콕스|robenacoxib:로베나콕시브,온시올|methocarbamol:메토카르바몰|furosemide:푸로세미드,라식스|torsemide,torasemide:토르세미드,토라세미드,토렘|spironolactone:스피로,알닥톤|hydrochlorothiazide:히드로클로로,다이크로|acetazolamide:아세타졸|tolvaptan:톨밥탄,톨비스|pimobendan:피모벤단,베트메딘|enalapril:에날라프릴|benazepril:베나제프릴,베나실|ramipril:라미프릴,트리테이스|telmisartan:텔미사르탄,텔미사탄|amlodipine:암로디핀|atenolol:아테놀|diltiazem:딜티아젬|digoxin:디곡신|sildenafil:실데나필|isosorbide:이소소르비드,앤지비드|clopidogrel:클로피도그렐,글로그렐|rivaroxaban:리바록사반,자렐토|pentoxifylline:펜톡시필린,트렌탈|aspirin:아스피린|levothyroxine:레보티록신,씬지록신,씬지로이드|methimazole,thiamazole:메티마졸|trilostane:트릴로스탄,베토릴|fludrocortisone:플루드로코르티손,플로리네프|desmopressin:데스모프레신,데소닉|enavogliflozin:이나보글리플로진,엔블로|bethanechol:베타네콜,마이토닌|phenoxybenzamine:페녹시벤자민|terazosin:테라조신,하이조신|prazosin:프라조신|tamsulosin:탐스로신,탐스오디|ursodeoxycholic,ursodiol,udca:우르소,우르콜|silymarin:실리마린,레가론|camostat:카모스타트,호이콜|acetylcysteine,nac:아세틸시스테인|bromhexine:브롬헥신|theophylline:테오필린|chlorpheniramine,chlorphenamine:클로르페니라민,페니라민|cetirizine:세티리진|hydroxyzine:하이드록시진,유시락스|calcitriol:칼시트리올,본키|sevelamer:세벨라머,렌벨라|sodium bicarbonate:탄산수소나트륨,bicarbonate|fenofibrate:페노피브레이트,글리펜|gemfibrozil:겜피브로질,로피드'.split('|').map(x=>{const [a,b]=x.split(':');return [a.split(','),b.split(',')]});
+const rxHay=p=>[p.name,p.alias,...Object.values(p.codes||{}).map(c=>c.nm)].join(' ').toLowerCase();
+/* 처방 이름과 약의 닮은 정도: 성분 일치 3 · 함량까지 일치 +2 · 함량이 다르면 −1 */
+function rxScore(key,p){const k=String(key).toLowerCase(),h=rxHay(p);let s=0;for(const [en,ko] of INGR)if(en.some(e=>k.includes(e))&&(ko.some(x=>h.includes(x.toLowerCase()))||en.some(e=>h.includes(e)))){s=3;break}
+  if(!s&&(sameName(key,p.name)||(k.length>3&&h.includes(k.replace(/\s*\d.*$/,'')))))s=3;if(!s)return 0;
+  const m=nmNums(key.replace(/_/g,'.')),n=nmNums(h);if(m.length&&n.length)s+=m.some(v=>n.includes(v))?2:-1;return s}
+function fillRSel(first){const q=$('rQ').value.trim().toLowerCase();
+  const ids=Object.keys(P).filter(k=>P[k]&&P[k].name&&!P[k].kit&&(!q||rxHay(P[k]).includes(q))).map(k=>({k,s:rxScore(rKey,P[k])})).sort((a,b)=>b.s-a.s||String(P[a.k].name).localeCompare(String(P[b.k].name),'ko'));
+  $('rSel').innerHTML='<option value="">+ 새 약으로 등록</option>'+ids.map(({k,s})=>`<option value="${esc(k)}">${s>=3?'⭐ ':''}${esc(P[k].name)}${P[k].pill?' (낱알)':''}</option>`).join('');
+  $('rSel').value=(first||q)&&ids.length&&(ids[0].s>=5||(q&&ids.length===1))?ids[0].k:'';rPick()}
+/* 고른 약이 상자로 세는 약이면, 처방이 나갈 때 빠지도록 낱알로 바꾸는 것까지 한 번에 */
+function rPick(){const id=$('rSel').value,p=id?P[id]:null;$('rNew').hidden=!!p;$('rPillB').hidden=!!(p&&countsIn(p));
+  $('rPerC').innerHTML=CNTS.map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('');$('rPer').value=p?perOf(p)||'':'';$('rConvB').hidden=!p;$('rConv').checked=true;$('rHint').textContent=p&&perOf(p)?'미리 적어 둔 수량이에요':'';rConvDraw()}
+function rConvDraw(){const p=P[$('rSel').value];if(!p||countsIn(p))return;const x=stat($('rSel').value),n=Math.floor(+$('rPer').value)||0;$('rConvT').textContent=`낱알로 세기로 바꾸기${n?` (지금 재고 ${x.tot}${un(p)} → ${x.tot*n}알)`:''} · 안 바꾸면 처방이 나가도 재고가 안 줄어요`}
 function openRxUnk(){const ks=rxUnkList();if(!ks.length){closeAll();return}
   rKey=ks[0];const n=(T.rxunk[rKey].n||0);
   $('rSub').textContent=`처방 이름 "${rKey}" 이(가) ${n}번 왔어요 (남은 ${ks.length}개). 어떤 약인가요?`;
-  $('rQ').value='';fillRSel();$('rName').value='';$('rPer').value=1;$('rMin').value=0;
+  $('rQ').value='';$('rName').value='';$('rMin').value=0;fillRSel(true);
   $('rSheet').classList.add('on');setTimeout(()=>{if($('rSheet').classList.contains('on'))$('rQ').focus()},60)}
 $('rxUnk').addEventListener('click',openRxUnk);
-$('rQ').addEventListener('input',fillRSel);
-$('rSel').addEventListener('change',()=>{$('rNew').hidden=!!$('rSel').value});
+$('rQ').addEventListener('input',()=>fillRSel());
+$('rSel').addEventListener('change',rPick);$('rPer').addEventListener('input',rConvDraw);$('rPerC').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){$('rPer').value=b.dataset.n;rConvDraw()}});
+$('rIgn').addEventListener('click',()=>{const k=rKey;ignUnk('rxunk',k);closeAll();render();say(`"${k}" 은(는) 다시 묻지 않을게요`);if(rxUnkList().length)setTimeout(openRxUnk,400)});
+$('kIgn').addEventListener('click',()=>{const k=kKey;ignUnk('kitunk',k);closeAll();render();say(`${lisLab(k)} 은(는) 다시 묻지 않을게요`);if(unkList().length)setTimeout(openUnk,400)});
 $('rf').addEventListener('submit',e=>{e.preventDefault();const key=kk(rKey);let pid=$('rSel').value,name='';
   if(!pid){name=$('rName').value.trim();if(!name){$('rName').focus();return}
-    const min=Math.max(0,+$('rMin').value||0);pid=rid('p');
-    put('products',pid,{name,mode:'scan',unit:'알',pill:true,per:Math.max(1,Math.floor(+$('rPer').value)||1),min,noOrd:!(min>0),created:Date.now(),rx:{[key]:1}});
-  }else{const p=P[pid];name=p.name;p.rx={...(p.rx||{}),[key]:1};enq('PATCH',pathOf('products',pid)+'/rx',{[key]:1})}
+    const min=Math.max(0,+$('rMin').value||0),per=Math.floor(+$('rPer').value)||0;if(!per){$('rHint').textContent='한 통에 몇 알인지 적어 주세요';$('rPer').focus();return}pid=rid('p');
+    put('products',pid,{name,mode:'scan',unit:'알',pill:true,per,min,noOrd:!(min>0),created:Date.now(),rx:{[key]:1}});
+  }else{const p=P[pid],per=Math.floor(+$('rPer').value)||0;name=p.name;
+    if(!countsIn(p)&&$('rConv').checked&&!per){$('rHint').textContent='한 통에 몇 알인지 적어 주세요';$('rPer').focus();return}
+    p.rx={...(p.rx||{}),[key]:1};enq('PATCH',pathOf('products',pid)+'/rx',{[key]:1});
+    if(!countsIn(p)){if($('rConv').checked){convUnit(pid,'pill',per);cntAfter=pid}else if(per)patchP(pid,{per})}}
   enq('DELETE','core/rxunk/'+key);if(T.rxunk)delete T.rxunk[rKey];
   closeAll();render();say(`${name} · 처방 이름 ${key} 연결됨`);
-  if(rxUnkList().length)setTimeout(openRxUnk,400);
+  if(cntAfter){const q=cntAfter;cntAfter='';setTimeout(()=>openCnt(q),200)}   // 열어서 쓰던 통에 남은 알까지 세어 맞추기
+  else if(rxUnkList().length)setTimeout(openRxUnk,400);
 });
 
 /* ---------- 확인 창 ---------- */
 let askActs=[];
-function ask(t,p,acts,nc){$('askT').textContent=t;$('askP').textContent=p;askActs=acts;
+function ask(t,p,acts,nc){$('askNB').hidden=true;$('askT').textContent=t;$('askP').textContent=p;askActs=acts;
   $('askBtns').innerHTML=acts.map(([l,c],i)=>`<button data-a="${i}" class="${c||''}">${esc(l)}</button>`).join('')+(nc?'':'<button data-a="x">취소</button>');
   $('ask').classList.add('on');$('askBtns').firstElementChild.focus()}
 $('askBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('ask').classList.remove('on');if(b.dataset.a!=='x')askActs[+b.dataset.a][2]()});
+/* 숫자 하나 묻기: 자주 쓰는 값은 눌러서 고르기 */
+function askNum(o){ask(o.t,o.p,[[o.btn||'확인','pri',()=>{const n=Math.floor(+$('askN').value||0);if(n<(o.min??1)){askNum(o);return}o.ok(n)}],...(o.more||[])]);
+  $('askNB').hidden=false;$('askN').value=o.def||'';$('askNC').innerHTML=(o.chips||[]).map(n=>`<button type="button" data-n="${n}">${n}${esc(o.unit||'')}</button>`).join('');setTimeout(()=>{if(!$('askNB').hidden){$('askN').focus();$('askN').select()}},60)}
+$('askNC').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)$('askN').value=b.dataset.n});
+$('askN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('askBtns').firstElementChild.click()}});
 /* 중복 경고: 진동 + 삐삐 소리 + 닫아야 하는 경고창 */
-function alarmFx(){
+function alarmFx(soft){
+  if(soft){okFx();return}
   try{navigator.vibrate&&navigator.vibrate([250,120,250,120,250])}catch{}
   try{const A=new(window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain();o.type='square';o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(A.destination);o.start();setTimeout(()=>{o.frequency.value=660},180);setTimeout(()=>{try{o.stop();A.close()}catch{}},420)}catch{}
 }
 function dupAlert(name){alarmFx();ask('⚠ 이미 입고한 같은 상자예요',`${name} — 이 상자는 이미 등록되어 있어서 추가하지 않았어요.`,[['확인','pri',()=>{}]],1)}
-const hasSn=(pid,sn)=>!!sn&&Object.values(L).some(l=>l.pid===pid&&(l.serials||[]).includes(sn));
-function closeAll(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));$('scanIn').focus()}
+function closeAll(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));grab()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
 document.querySelectorAll('.sheet:not(#dpS):not(#oSheet)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeAll()}));
+
+/* ---------- 개수 표시·맞추기 ---------- */
+/* 낱알로 세는 약은 "245알 (2통+45알)" 처럼 통 수를 함께 보여 줘요 */
+const packU=p=>p.kit?'박스':'통';
+function qTxt(p,n){const k=countsIn(p)?kitPer(p):1,u=un(p);if(k<=1)return n+u;const b=Math.floor(n/k),r=n-b*k;return `${n}${u} (${[b?b+packU(p):'',r||!b?r+u:''].filter(Boolean).join('+')})`}
+let cPid=null;
+function openCnt(pid){const p=P[pid];if(!p)return;cPid=pid;const k=countsIn(p)?kitPer(p):1,x=stat(pid);
+  $('cTitle').textContent=p.name+' 개수 맞추기';$('cSub').textContent=`기록은 ${qTxt(p,x.tot)}이에요. 실제로 센 개수를 적으면 차이만큼 맞춰요. 줄 때는 기한 빠른 것부터 빠져요.`;
+  $('cOneB').hidden=k<=1;$('cBoxL').textContent=k>1?`안 뜯은 새 ${packU(p)} 수 (${k}${un(p)}씩)`:`실제 개수 (${un(p)})`;$('cOneL').textContent=`열린 ${packU(p)}에 남은 ${un(p)}`;
+  $('cBox').value=Math.floor(x.tot/k);$('cOne').value=k>1?x.tot%k:'';$('cExp').value='';$('cExpH').textContent='';cDraw();$('cSheet').classList.add('on');setTimeout(()=>{$('cBox').focus();$('cBox').select()},60)}
+const cNew=()=>{const p=P[cPid],k=countsIn(p)?kitPer(p):1;return Math.max(0,Math.floor(+$('cBox').value||0))*k+(k>1?Math.max(0,Math.floor(+$('cOne').value||0)):0)};
+function cDraw(){const p=P[cPid];if(!p)return;const x=stat(cPid),n=cNew(),d=n-x.tot,noLot=!x.ls.some(l=>days(l.exp)>=0);$('cExpB').hidden=!(d>0&&noLot);
+  $('cDiff').className='nst'+(d<0?' w':d>0?' g':'');$('cDiff').textContent=d?`${x.tot} → ${n}${un(p)} (${d>0?'+':''}${d})`:`기록과 같아요 (${n}${un(p)})`}
+['cBox','cOne'].forEach(i=>$(i).addEventListener('input',cDraw));$('cExp').addEventListener('click',()=>dpOpen('cExp','cExpH'));
+/* 실제 개수로 맞추기: 모자라면 기한 빠른 것부터 빼고, 남으면 가장 늦은 기한분에 더해요 */
+function setCount(pid,n,exp){const live=lotsOf(pid).filter(l=>days(l.exp)>=0);let d=n-live.reduce((s,l)=>s+l.qty,0);const grp=rid('x'),d0=d;
+  if(d<0){for(const l of live){if(d>=0)break;const t=Math.min(l.qty,-d);changeLot(l.id,-t,'adj',grp);d+=t}}
+  else if(d>0)changeLot(live.length?live[live.length-1].id:findOrMakeLot(pid,exp,''),d,'adj',grp);
+  patchP(pid,{chk:Date.now()});return {d:d0,grp}}
+$('cf').addEventListener('submit',e=>{e.preventDefault();const pid=cPid,p=P[pid];if(!p){closeAll();return}const n=cNew(),x=stat(pid);
+  const exp=$('cExpB').hidden?null:parseExp($('cExp').value);if(!$('cExpB').hidden&&!exp){$('cExpH').textContent='유통기한을 선택하세요';dpOpen('cExp','cExpH');return}
+  const r=setCount(pid,n,exp);closeAll();render();toast(r.d?`${p.name} ${x.tot} → ${qTxt(p,n)}로 맞췄어요`:`${p.name} 개수가 맞아요 · 확인 완료`,r.d?r.grp:null)});
+
+/* ---------- 상자 단위 ↔ 낱알(낱개) 단위 ----------
+   세는 단위를 바꾸면 재고·주문 기준·주문 수량도 함께 바꿔요(예전엔 3상자가 3알이 됐어요). kind: 'pill' | 'kit' | '' */
+function convUnit(pid,kind,per,keep){const p=P[pid];if(!p)return;const was=countsIn(p),grp=rid('x'),k=Math.max(1,Math.floor(+per)||1),k0=kitPer(p),f={};
+  const mv=(id,to)=>{const l=L[id],from=l.qty||0;if(from===to)return;inc('lots',id,to-from);put('logs',rid('g'),{t:Date.now(),type:'conv',pid,lid:id,d:to-from,from,to,name:p.name,exp:l.exp,grp,by:me||''})};
+  if(kind&&!was){if(!keep)Object.keys(L).filter(id=>L[id].pid===pid&&L[id].qty>0).forEach(id=>mv(id,L[id].qty*k));
+    f.min=(+p.min||0)*k;if(+p.max>0)f.max=p.max*k;if(+p.ordQty>0){f.ordQty=p.ordQty*k;f.ordGot=(p.ordGot||0)*k}
+    f[kind]=true;f.per=k;if(!p.unit||/^(상자|통|병)$/.test(p.unit))f.unit=kind==='pill'?'알':'개';if(kind==='pill')f.rxAcc=0}
+  else if(!kind&&was){if(!keep)Object.keys(L).filter(id=>L[id].pid===pid&&L[id].qty>0).forEach(id=>mv(id,Math.floor(L[id].qty/k0)));
+    f.min=Math.round((+p.min||0)/k0);if(+p.max>0)f.max=Math.max(1,Math.round(p.max/k0));if(+p.ordQty>0){f.ordQty=Math.max(1,Math.round(p.ordQty/k0));f.ordGot=Math.floor((p.ordGot||0)/k0)}
+    f.kit=null;f.pill=null;f.rxAcc=null;f.per=k0;if(p.unit==='알'||p.unit==='개')f.unit=''}
+  else return;
+  patchP(pid,f);if(kind&&p.gtin&&k>1&&!(codeInf(p,p.gtin)||{}).per)addCode(pid,p.gtin,{per:k})}
 
 /* ---------- 스캔 처리 ---------- */
 function afterOpen(pid,grp,extra){
@@ -1132,28 +1481,77 @@ function afterOpen(pid,grp,extra){
   if(s.ord)t+=' · 주문 필요!';if(s.p.openDays)t+=` · 개봉 후 ${s.p.openDays}일`;if(extra)t+=' '+extra;
   render();toast(t,grp);
 }
+/* 한 통 수량·표준코드 이름을 조용히 채워 둬요(바코드마다 한 번). 처방 연결 때 "한 통에 몇 알"이 바로 떠요 */
+function learn(pid,code){const p=P[pid],c=codeInf(p,code.gtin);if(!p||!/^880/.test(to13(code.gtin))||(c&&(c.nm!==undefined||c.per)))return;
+  lookup(code.gtin).then(r=>{const q=P[pid];if(q&&r!==undefined)addCode(pid,code.gtin,r?{nm:r.name,...(r.atc?{atc:r.atc}:{}),...(r.per&&!(codeInf(q,code.gtin)||{}).per?{per:r.per}:{})}:{nm:''})})}
+const CNTS=[10,28,30,50,60,100,300,500];
+/* 처음 보는 바코드: 이미 있는 약과 같은 약인지 먼저 확인하고(포장만 다르면 바코드만 추가), 아니면 새로 등록 */
+let NCT=0;
+async function newCode(code,act){const tk=++NCT;say('약 이름을 찾는 중…');
+  const inf=await Promise.race([lookup(code.gtin),new Promise(r=>setTimeout(()=>r(null),2500))]);
+  if(tk!==NCT||busyUI())return;say('');const ks=kinOf(code.gtin,inf);
+  if(act==='info'){infoNew(code,inf,ks);return}
+  if(ks.length){alarmFx(1);ask('이미 있는 약과 같은 약인가요?',`찍은 바코드: ${inf.name}${inf.per?` · 한 통 ${inf.per}알`:''}. 같은 약의 다른 포장이면 바코드만 추가하면 돼요. 재고가 한 약으로 합쳐져요.`,
+    [...ks.map((k,i)=>[`같은 약이에요 → ${P[k.pid].name} (${k.why})`,i?'':'pri',()=>linkCode(k.pid,code,inf,act)]),['다른 약이에요 (새로 등록)','',()=>regNew(code,inf,act)]]);return}
+  regNew(code,inf,act)}
+function regNew(code,inf,act){
+  if(/^[1-8]/.test(code.gtin)&&/^880/.test(to13(code.gtin))){ask('묶음 상자 바코드예요','여러 통이 든 큰 상자의 바코드예요. 안에 든 낱개 상자의 바코드로 먼저 등록해 주세요. 그다음 이 묶음을 찍으면 몇 통인지 물어보고 기억해요.',[['낱개 상자를 찍을게요','pri',()=>{}],['그래도 이 바코드로 등록','',()=>openP(null,code,{inf})]]);return}
+  if(act==='open'){scanLog(code,'open');ask('등록되지 않은 약이에요',`${inf?inf.name+' · ':''}먼저 등록하고 입고해야 개봉을 찍을 수 있어요.`,[['지금 등록하기','pri',()=>openP(null,code,{inf})]]);return}
+  say('처음 등록하는 약이에요. 이름을 확인하고 세는 방법을 정해 주세요.');openP(null,code,{inf})}
+/* 이 바코드를 등록된 약에 붙이고, 하던 일(입고·개봉·정보)을 이어서 */
+function linkCode(pid,code,inf,act){const p=P[pid];if(!p)return;
+  const go=(per,n)=>{addCode(pid,code.gtin,{...(per?{per}:{}),...(n>1?{n}:{}),nm:inf?inf.name:'',...(inf&&inf.atc?{atc:inf.atc}:{})});render();if(act==='in')doIn(code);else if(act==='open')doOpen(code);else if(act==='info')doInfo(code);else toast(`${p.name}에 바코드를 추가했어요`)};
+  if(countsIn(p)&&!(inf&&inf.per))askNum({t:'이 포장은 한 통에 몇 '+un(p)+'인가요?',p:`${p.name} · 포장마다 수량이 달라서 바코드별로 기억해요.`,def:kitPer(p),chips:CNTS,unit:un(p),ok:n=>go(n)});
+  else if(bunKind(p,p.name+' '+(inf?inf.name:'')))askNum({t:`이 바코드 하나에 몇 ${un(p)} 들어 있나요?`,p:`${p.name} · 낱개 바코드면 1, 10개 묶음 바코드면 10이에요. 한 번만 적으면 기억해요.`,def:1,chips:[1,5,10,20,30],unit:un(p),btn:'기억하기',ok:n=>go(0,n)});
+  else go(inf?inf.per:0)}
 function doIn(code){
-  const pid=findP(code.gtin);
-  if(!pid){say('처음 등록하는 약이에요. 이름을 확인하고 관리 방식을 정해 주세요.');openP(null,code);return}
-  if(hasSn(pid,code.serial)){dupAlert(P[pid].name);return}
-  if(!code.exp||(P[pid].solo&&!P[pid].lvl)){openIn(pid,code);return}
-  const lid=findOrMakeLot(pid,code.exp,code.lot);
-  const g=changeLot(lid,kitPer(P[pid]),'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300),sn:code.serial||''});
-  toast(`${P[pid].name} 입고 +${kitPer(P[pid])} · ${short(code.exp)} (미개봉 ${total(pid)})${inGuide(P[pid])}`,G[g].grp);render();
+  const x=findCode(code.gtin);
+  if(!x){newCode(code,'in');return}
+  const pid=x.pid,p=P[pid];
+  if(x.how==='case'){askNum({t:'묶음 상자예요',p:`${p.name} · 이 묶음 안에 몇 ${bunU(p)} 들어 있나요? 한 번만 적으면 다음부터 기억해요.`,chips:[5,10,12,20,30,50],unit:bunU(p),btn:'기억하고 입고',ok:n=>{addCode(pid,code.gtin,{n,...(countsIn(p)?{per:kitPer(p)}:{})});doIn(code)}});return}
+  learn(pid,code);
+  if(boxOf(pid,code.serial).in){
+    if(!code.guess){dupAlert(p.name);return}
+    alarmFx();ask('⚠ 이미 입고한 상자 같아요',`${p.name} · 일련번호 ${code.serial}. 바코드에 칸 구분이 없어 정확하지 않을 수 있어요. 상자가 정말 다르면 추가하세요.`,[['같은 상자예요 (추가 안 함)','pri',()=>{}],['다른 상자예요 (추가)','',()=>inGo(pid,code)]]);return}
+  if(code.exp&&days(code.exp)<0){alarmFx();ask('⚠ 기한이 지난 상자예요',`${p.name} · 유통기한 ${code.exp}. 거래처에 반품·교환을 확인하세요.`,[['입고하지 않기','pri',()=>{}],['그래도 입고','',()=>inGo(pid,code)]]);return}
+  inGo(pid,code);
+}
+/* 묶음을 찍고 그 안의 낱개를 또 찍으면(또는 반대로) 두 번 들어가요 → 10분 안에 같은 약을 섞어 찍으면 한 번 물어봐요 */
+const RIN=[],RSK={},BUN_MS=6e5;
+const rinAdd=(pid,code,q,exp,grp)=>{RIN.push({pid,t:Date.now(),n:code?bunOf(P[pid],code.gtin):1,q,exp,grp});if(RIN.length>200)RIN.splice(0,100)};
+const undoAll=l=>l.forEach(g=>Object.keys(G).filter(k=>G[k].grp===g).forEach(undoLog));
+function inGo(pid,code){const p=P[pid];if(!p)return;const n=bunOf(p,code.gtin),u=bunU(p),now=Date.now(),near=RIN.filter(x=>x.pid===pid&&now-x.t<BUN_MS&&(n>1)!==(x.n>1)&&!(G[x.grp]&&G[x.grp].undone)&&(!code.exp||!x.exp||x.exp===code.exp));
+  if(!near.length||now-(RSK[pid]||0)<BUN_MS){inAdd(pid,code);return}
+  const both=()=>{RSK[pid]=Date.now();inAdd(pid,code)};alarmFx();
+  if(n>1)ask('낱개로 넣은 것과 겹치지 않나요?',`${p.name} · 방금 낱개로 ${qTxt(p,near.reduce((a,x)=>a+x.q,0))}을 넣었어요. 이 묶음에서 꺼낸 거면 낱개 기록은 취소하고 묶음 ${n}${u}으로 넣을게요.`,[[`묶음에서 꺼낸 거예요 (${n}${u}만 입고)`,'pri',()=>inAdd(pid,code,near.map(x=>x.grp))],['따로 온 거예요 (둘 다 입고)','',both]]);
+  else ask('방금 넣은 묶음 안에 든 것 아닌가요?',`${p.name} · 방금 ${near[near.length-1].n}${u} 묶음으로 넣었어요. 묶음은 묶음 바코드만 한 번 찍으면 돼요.`,[['묶음에 든 거예요 (추가 안 함)','pri',()=>{}],['따로 온 거예요 (추가)','',both]])}
+function inAdd(pid,code,undo){const p=P[pid];if(!p)return;
+  if(!code.exp||(p.solo&&!p.lvl)){openIn(pid,code);inUn=undo||[];return}
+  const u=unitsOf(p,code.gtin),lid=findOrMakeLot(pid,code.exp,code.lot,code.mfg),d=days(code.exp);
+  const g=changeLot(lid,u,'in',null,{serials:[...(L[lid].serials||[]),code.serial].filter(Boolean).slice(-300),sn:code.serial||'',code});rinAdd(pid,code,u,code.exp,G[g].grp);if(undo)undoAll(undo);
+  if(d>=0&&d<=60)alarmFx(1);
+  toast(`${p.name} 입고 +${qTxt(p,u)} · ${short(code.exp)}${d>=0&&d<=60?` ⚠ 기한이 ${d}일밖에 안 남았어요`:''} · 남은 ${qTxt(p,total(pid))}${inGuide(p)}`,G[g].grp);render();
 }
 function doOpen(code){
-  const pid=findP(code.gtin);
-  if(!pid){say('등록되지 않은 약이에요. 입고 모드에서 먼저 등록하세요.');return}
-  const ls=lotsOf(pid),name=P[pid].name;
-  if(P[pid].kit&&P[pid].packDays){openPack(pid,code);return}
-  if(P[pid].solo){say(`${name}: 정기 확인 약이에요. 개봉은 안 찍어도 돼요. 입고하려면 위의 입고 버튼을 누르세요.`);return}
+  const x=findCode(code.gtin);
+  if(!x){newCode(code,'open');return}
+  const pid=x.pid,p=P[pid],name=p.name,ls=lotsOf(pid);
+  if(x.how==='case'||(+(codeInf(p,code.gtin)||{}).n>1)){say(`${name}: 묶음 상자 바코드예요. 안에서 꺼낸 낱개 상자를 찍어 주세요.`);return}
+  learn(pid,code);
+  if(boxOf(pid,code.serial).open){alarmFx();ask('⚠ 이미 개봉으로 찍은 상자예요',`${name} — 이 상자는 전에 개봉으로 기록했어요. 또 빼지 않았어요.`,[['확인','pri',()=>{}],...(code.guess?[['다른 상자예요 (개봉 기록)','',()=>openGo(pid,code)]]:[])],1);return}
+  openGo(pid,code)}
+function openGo(pid,code){const p=P[pid],ls=lotsOf(pid),name=p.name;
+  if(p.kit&&p.packDays){openPack(pid,code);return}
+  if(p.pill||(p.kit&&lisOf(p).length)){openBottle(pid,code);return}
+  if(p.solo){say(`${name}: 정기 확인 약이에요. 개봉은 안 찍어도 돼요. 입고하려면 위의 입고 버튼을 누르세요.`);return}
   if(!code.exp){
-    if(!ls.length){say(`${name}: 기록상 미개봉 재고가 없어요. 약 목록에서 실사로 맞춰 주세요.`);return}
-    const g=changeLot(ls[0].id,-1,'open');afterOpen(pid,G[g].grp,`(기한 ${short(ls[0].exp)}에서 차감)`);return;
+    if(!ls.length){say(`${name}: 기록상 미개봉 재고가 없어요. 약을 눌러 '개수 맞추기'로 맞춰 주세요.`);return}
+    const g=changeLot(ls[0].id,-1,'open',null,{code});afterOpen(pid,G[g].grp,`(기한 ${short(ls[0].exp)}에서 차감)`);return;
   }
-  const mine=ls.find(l=>l.exp===code.exp&&(l.lot||'')===(code.lot||''))||ls.find(l=>l.exp===code.exp);
+  const mine=ls.find(l=>l.exp===code.exp&&lotEq(l.lot,code.lot))||ls.find(l=>l.exp===code.exp);
   const earlier=ls.filter(l=>l.exp<code.exp&&days(l.exp)>=0);
-  const openMine=grp=>{if(mine){const g=changeLot(mine.id,-1,'open',grp);return G[g].grp}say(`${name} ${short(code.exp)} 상자는 입고 기록이 없어요(입고 누락). 재고는 그대로 둡니다.`);return grp};
+  const ox=id=>({sn:code.serial||'',code,...(code.serial?{osn:[...(L[id].osn||[]),code.serial].slice(-300)}:{})});   // 개봉한 상자의 일련번호를 남겨 두 번 빠지지 않게
+  const openMine=grp=>{if(mine){const g=changeLot(mine.id,-1,'open',grp,ox(mine.id));return G[g].grp}say(`${name} ${short(code.exp)} 상자는 입고 기록이 없어요(입고 누락). 재고는 그대로 둡니다.`);return grp};
   if(!earlier.length){const grp=openMine();if(mine)afterOpen(pid,grp);return}
   const e0=earlier[0],cntE=earlier.reduce((s,x)=>s+x.qty,0);
   ask(`기한이 더 빠른 상자가 기록에 있어요`,`기록상 ${short(e0.exp)} 상자가 ${cntE}개 남아 있어요. 지금 찍은 상자는 ${short(code.exp)}입니다.`,[
@@ -1161,17 +1559,75 @@ function doOpen(code){
     ['이미 없어요 (기록 정리 후 이거 개봉)','',()=>{const grp=rid('x');earlier.forEach(l=>changeLot(l.id,-l.qty,'adj',grp));openMine(grp);afterOpen(pid,grp,`(${short(e0.exp)} 재고 0으로 정리)`)}]
   ]);
 }
+/* 낱알로 세는 약(처방이 나가면 빠짐)·LIS 가 빼는 키트: 통을 열어도 개수는 줄이지 않고 "언제 열었는지"만 남겨요.
+   새 통을 여는 순간이 앞 통이 빈 때라서, 기록에 남은 알이 있으면 그 자리에서 맞춰요 */
+function openBottle(pid,code){const p=P[pid],x=stat(pid),k=kitPer(p),r=k>1?x.tot%k:0,u=un(p),live=x.ls.filter(l=>days(l.exp)>=0),e0=live[0];
+  const go=adj=>{const grp=rid('x');if(adj)setCount(pid,x.tot-r);
+    const t=Date.now(),l=(code.exp&&live.find(l=>l.exp===code.exp&&lotEq(l.lot,code.lot)))||(code.exp&&live.find(l=>l.exp===code.exp))||e0;
+    if(l&&L[l.id]&&code.serial)inc('lots',l.id,0,{osn:[...(L[l.id].osn||[]),code.serial].slice(-300)});
+    put('logs',rid('g'),{t,type:'open',pid,lid:l?l.id:'',d:0,from:L[l?.id]?.qty||0,to:L[l?.id]?.qty||0,name:p.name,exp:code.exp||(l?l.exp:''),grp,by:me||'',pa:p.openAt||0,...codeLog(code)});
+    patchP(pid,{openAt:t,openExp:code.exp||null,openLot:code.lot||null});render();
+    toast(`${p.name} 새 ${packU(p)} 열기 기록 · 남은 ${qTxt(p,stat(pid).tot)} (알 수는 ${p.kit?'검사 결과가':'처방이'} 나갈 때 빠져요)${p.openDays?` · ${p.openDays}일 안에 쓰세요`:''}${openGuide(p)}`)};
+  const early=code.exp&&e0&&e0.exp<code.exp?` 기한이 더 빠른 ${short(e0.exp)} ${packU(p)}이 기록에 있으니 그것부터 쓰는 게 좋아요.`:'';
+  if(r>0)ask(`앞에 열어 둔 ${packU(p)}은 비었나요?`,`${p.name} · 기록상 열린 ${packU(p)}에 ${r}${u} 남아 있어요.${early}`,[[`비었어요 (${r}${u} 정리하고 새 ${packU(p)} 열기)`,'pri',()=>go(true)],[`아직 ${u}이 남아 있어요 (그대로 두고 열기)`,'',()=>go(false)]]);
+  else if(early)ask('기한이 더 빠른 게 있어요',`${p.name} ·${early}`,[['그거 먼저 쓸게요','pri',()=>{}],['그래도 이걸 열게요','',()=>go(false)]]);
+  else go(false)}
+
+/* ---------- 정보: 찍어서 보기만 (재고는 안 바뀌어요) ---------- */
+let nCode=null,nPid=null;
+const rawBox=c=>c&&c.raw?`<details style="margin-top:10px"><summary>찍힌 바코드 원문</summary><p class="raw">${esc(c.raw)}</p><p class="sub">${esc([c.kind,c.gtin&&'상품번호 '+c.gtin,c.chk===false&&'검증번호 안 맞음',c.guess&&'칸 구분이 없어 추측해서 나눔'].filter(Boolean).join(' · '))}</p></details>`:'';
+function boxRows(c,per,u,bun,noPer){const r=[];if(!c)return '';if(bun)r.push(['이 바코드',`<b>${esc(bun)}</b>`]);
+  r.push(['유통기한',c.exp?`${esc(c.exp)} <b>(${dlab(days(c.exp))})</b>`:'바코드에 없음 (상자 글자를 보세요)']);if(c.lot)r.push(['제조번호',esc(c.lot)]);if(c.mfg)r.push(['제조일',esc(c.mfg)]);r.push(['일련번호',c.serial?esc(c.serial):'없음 (상자끼리 구분 못 해요)']);if(!noPer)r.push(['한 통에',per?`<b>${esc(per)}${esc(u||'알')}</b>`:'아직 몰라요 <button type="button" data-nf="per" style="min-height:30px;padding:0 10px;font-size:13px">적어 두기</button>']);
+  return `<dl class="nf">${r.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`}
+function doInfo(code){const x=findCode(code.gtin);if(!x){newCode(code,'info');return}learn(x.pid,code);infoShow(x.pid,code)}
+function infoShow(pid,code){nPid=pid;nCode=code;const p=P[pid];if(!p)return;const x=stat(pid),c=codeInf(p,code&&code.gtin)||{},per=+c.per||perOf(p),bn=code?bunOf(p,code.gtin):1,bk=bunKind(p,p.name),b=code?boxOf(pid,code.serial):{},live=x.ls.filter(l=>days(l.exp)>=0);
+  $('nTitle').textContent=p.name;$('nSub').textContent=[c.nm&&c.nm!==p.name?c.nm:'',catOf(p)].filter(Boolean).join(' · ');
+  const st=!code?'':b.open?'<div class="nst w">📭 이미 개봉으로 찍은 상자예요</div>':b.in?'<div class="nst g">✅ 입고되어 있는 새 상자예요</div>':code.serial?'<div class="nst">🆕 아직 입고를 안 찍은 상자예요</div>':code.exp?(live.some(l=>l.exp===code.exp&&(!code.lot||lotEq(l.lot,code.lot)))?'<div class="nst g">✅ 같은 제조번호·기한의 재고가 있어요</div>':'<div class="nst">🆕 같은 제조번호·기한의 재고가 없어요</div>'):'';
+  const first=live[0],early=code&&code.exp&&first&&first.exp<code.exp?`<div class="nst w">⏳ 기한이 더 빠른 게 있어요: ${esc(short(first.exp))} × ${esc(first.qty)}</div>`:'';
+  const dd=[['남은 재고',`<span class="nq">${esc(qTxt(p,x.tot))}</span>${x.expd?` <small>기한 지난 ${esc(x.expd)} 제외</small>`:''}`]];
+  if(live.length)dd.push(['기한별',live.slice(0,5).map((l,i)=>`${i?'':'<b>먼저 </b>'}${esc(short(l.exp))} × ${esc(l.qty)}`).join('<br>')]);
+  if(p.openAt)dd.push([`열린 ${packU(p)}`,`${esc(new Date(p.openAt).getMonth()+1)}/${esc(new Date(p.openAt).getDate())} 개봉 (${Math.floor((Date.now()-p.openAt)/864e5)+1}일째)`]);
+  const lo=locOf(p),so=stoOf(p);dd.push(['쓰는 곳',lo?esc(lo):'정하지 않음']);if(so)dd.push(['새 상자 보관',esc(so)]);
+  dd.push(['주문',(x.need?'<span class="tag t-ord" style="margin:0">주문 필요</span> ':x.ordd?'<span class="tag t-ordd" style="margin:0">주문함</span> ':'')+(x.off?'알림 없음':esc(+p.min>0?qTxt(p,+p.min)+' 이하면 주문':'다 쓰면 주문'))]);
+  if(!p.kit)dd.push(['처방 이름',rxOf(p).length?esc(rxOf(p).join(', '))+(p.pill?'':' <small style="color:var(--org)">· 상자로 세는 약이라 처방이 나가도 안 빠져요</small>'):'연결 안 됨']);
+  $('nBody').innerHTML=st+early+(code?boxRows(code,per,countsIn(p)?un(p):'알',bn>1?`📦 ${bn}${bunU(p)} 묶음`:bk?`낱개 (1${un(p)})`:'',bk&&!per):'')+`<div class="sec"><dl class="nf">${dd.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`+rawBox(code);
+  $('nBtns').innerHTML=(code?'<button type="button" data-nf="in">입고</button><button type="button" data-nf="open">개봉</button>':'')+'<button type="button" data-nf="cnt">개수 맞추기</button><button type="button" data-nf="edit">약 정보</button><button type="button" class="pri" data-nf="x">닫기</button>';
+  $('nSheet').classList.add('on')}
+function infoNew(code,inf,ks){nPid=null;nCode=code;$('nTitle').textContent=inf?inf.name:'등록되지 않은 바코드예요';$('nSub').textContent=inf?[inf.co,inf.form,inf.pack].filter(Boolean).join(' · '):'표준코드 목록에도 없는 번호예요 (동물약·수입약은 목록에 없을 수 있어요)';
+  $('nBody').innerHTML=`<div class="nst w">아직 앱에 등록 안 된 바코드예요${ks.length?'<br>같은 약으로 보이는 것: '+ks.map(k=>esc(P[k.pid].name)).join(', '):''}</div>`+boxRows(code,inf&&inf.per)+rawBox(code);nInf=inf;nKs=ks;
+  $('nBtns').innerHTML=ks.map((k,i)=>`<button type="button" data-nf="link" data-i="${i}">${esc(P[k.pid].name)}에 바코드 추가</button>`).join('')+'<button type="button" class="pri" data-nf="reg">새 약으로 등록</button><button type="button" data-nf="x">닫기</button>';$('nSheet').classList.add('on')}
+let nInf=null,nKs=[];
+$('nSheet').addEventListener('click',e=>{const b=e.target.closest('[data-nf]');if(!b)return;const a=b.dataset.nf,c=nCode,pid=nPid;$('nSheet').classList.remove('on');
+  if(a==='in')doIn(c);else if(a==='open')doOpen(c);else if(a==='cnt')openCnt(pid);else if(a==='edit')openP(pid,null);else if(a==='link')linkCode(nKs[+b.dataset.i].pid,c,nInf,'info');else if(a==='reg')openP(null,c,{inf:nInf});
+  else if(a==='per')askNum({t:'한 통에 몇 알(개) 들어 있나요?',p:'상자에 적힌 수량이에요. 한 번 적으면 이 바코드는 계속 기억해요.',chips:CNTS,unit:pid?un(P[pid]).replace('상자','알'):'알',ok:n=>{if(pid){addCode(pid,c.gtin,{per:n});render();infoShow(pid,c)}else openP(null,c,{inf:{...(nInf||{}),per:n}})}});else grab()});
+
 /* 일련번호 없는 바코드는 상자를 구분할 수 없어요. 같은 제품(상품번호·유통기한·로트)을 바로 이어서 또 찍으면 한 번 물어봐요.
    원본 글자가 아니라 해석한 값으로 비교해서, 스캐너와 사진으로 읽은 같은 상자도 같은 걸로 봐요. 입고·개봉 둘 다 적용돼요. */
 const DUP_MS=5*60000;let lastScan={k:'',t:0};
 const scanKey=c=>[c.gtin,c.exp||'',c.lot||''].join('|');
-function handleRaw(raw){
-  const c=readCode(raw);$('scanIn').value='';if(!c)return;
-  if(document.querySelector('.sheet.on'))return;
-  const k=scanKey(c),now=Date.now(),same=!c.serial&&lastScan.k===k&&now-lastScan.t<DUP_MS;lastScan={k,t:now};
-  const act=mode==='in'?doIn:doOpen;
+async function addScan(pid,c){const x=findCode(c.gtin),p=P[pid];if(!p)return;
+  if(x&&x.pid!==pid){alarmFx(1);ask('이미 다른 약에 붙은 바코드예요',`이 바코드는 "${P[x.pid].name}"에 붙어 있어요. 같은 약이 두 번 등록된 거라면 [⚙ 설정·도구 → 같은 약 두 번 등록된 것 찾기]에서 합쳐 주세요.`,[['확인','pri',()=>{}]],1);return}
+  if(x&&x.how==='code'){say(`${p.name}에 이미 붙어 있는 바코드예요`);return}
+  if(/^[1-8]/.test(c.gtin)&&/^880/.test(to13(c.gtin))){askNum({t:'묶음 상자 바코드예요',p:`${p.name} · 이 묶음 안에 몇 ${bunU(p)} 들어 있나요?`,chips:[5,10,12,20,30,50],unit:bunU(p),ok:n=>{addCode(pid,c.gtin,{n,...(countsIn(p)?{per:kitPer(p)}:{})});render();toast(`${p.name}에 묶음 바코드를 추가했어요 (${n}${bunU(p)})`)}});return}
+  linkCode(pid,c,(await lookup(c.gtin))||null,'')}
+const RCN=[];   // 이 기기에서 최근 찍은 바코드(점검 화면용, 서버로 보내지 않아요)
+function handleRaw(raw,force){
+  let c=readCode(raw);$('scanIn').value='';if(!c)return;
+  RCN.unshift({t:Date.now(),raw:c.raw,c});RCN.length=Math.min(RCN.length,30);
+  if(busyUI()){alarmFx(1);toast('⚠ 열려 있는 창을 먼저 저장하거나 닫고 다시 찍어 주세요');return}
+  $('nSheet').classList.remove('on');
+  if(c.bad){alarmFx();scanLog(c,c.bad);ask(c.bad==='qr'?'설명서용 QR이에요':'물류용 묶음 번호예요',c.bad==='qr'?'이 QR에는 약 이름·기한 정보가 없어요. 상자의 네모난 점무늬 바코드(2D)나 줄 바코드를 찍어 주세요.':'큰 상자의 배송용 번호라 어떤 약인지 알 수 없어요. 안에 든 약 상자의 바코드를 찍어 주세요.',[['확인','pri',()=>{}]],1);return}
+  const x=findCode(c.gtin);
+  if(x&&c.guess){const s=new Set(Object.values(L).filter(l=>l.pid===x.pid&&l.lot).map(l=>String(l.lot).toUpperCase()));if(s.size)c=readCode(raw,s)||c}   // 이미 아는 제조번호로 더 정확히 나누기
+  if(c.chk===false&&!x){alarmFx();ask('바코드가 잘못 읽힌 것 같아요',`숫자 검증이 맞지 않아요 (${c.gtin.replace(/^0+/,'')}). 바코드를 다시 찍어 주세요.`,[['다시 찍을게요','pri',()=>{}],['이 번호가 맞아요','',()=>scanGo(c,force)]],1);return}
+  scanGo(c,force)}
+function scanGo(c,force){const m=force||mode;
+  if(addTo){const p=addTo;addTo=null;addScan(p,c);return}
+  if(m==='info'){doInfo(c);return}
+  const k=m+'|'+scanKey(c),now=Date.now(),same=!c.serial&&lastScan.k===k&&now-lastScan.t<DUP_MS;lastScan={k,t:now};
+  const act=m==='in'?doIn:doOpen;
   if(same){const pid=findP(c.gtin);alarmFx();
-    ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 제품'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[[mode==='in'?'다른 상자예요 (추가)':'다른 상자예요 (개봉 −1)','pri',()=>act(c)]]);return}
+    ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 제품'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[[m==='in'?'다른 상자예요 (추가)':'다른 상자예요 (개봉 −1)','pri',()=>act(c)]]);return}
   act(c);
 }
 $('scanForm').addEventListener('submit',e=>{e.preventDefault();handleRaw($('scanIn').value)});
@@ -1181,9 +1637,11 @@ $('band').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 function setTab(t){tab=t;eyeImp=null;if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
 let qT=0;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,150)});
-$('mapBox').addEventListener('click',e=>{if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
+$('mapBox').addEventListener('click',e=>{const mc=e.target.closest('[data-mc]');if(mc){mapCat=mapCat===mc.dataset.mc?'':mc.dataset.mc;mapSel='';render();return}if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
 $('list').addEventListener('click',e=>{
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
+  const cn=e.target.closest('[data-cnt]');if(cn){openCnt(cn.dataset.cnt);return}
+  const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:{name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0,...(LISP[k]||{})}});return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
   const ei=e.target.closest('[data-eimp]');if(ei){const v=ei.dataset.eimp;if(v==='open')eyeImp=eyeMatch();else if(v==='go'){eyeApply();return}else eyeImp=null;render();return}
   const ey=e.target.closest('[data-ey]');if(ey){eyeAct(ey.dataset.pid,ey.dataset.ey);return}
@@ -1195,11 +1653,11 @@ $('list').addEventListener('click',e=>{
 });
 /* 안약 주문 기준표(시트 사진 기준). 재고 개수는 건드리지 않고 구분·주문 기준·최소 단위만 맞춘다 */
 const EYESHEET=[
-['아이리스','drop',6,10],['쿠알론','drop',2,2],['브로낙','drop',2,2],['오큐프록스','drop',10,10],['트로나','drop',10,10],['쿠아렌','drop',10,10],['무로128','drop',3,3],['맥시트롤','drop',5,10],['브리모니딘','drop',0,1],
+['아이리스','drop',6,10],['쿠알론','drop',2,2,'큐알론'],['브로낙','drop',2,2],['오큐프록스','drop',10,10],['트로나','drop',10,10],['쿠아렌','drop',10,10,'큐아렌'],['무로128','drop',3,3,'뮤로128'],['맥시트롤','drop',5,10],['브리모니딘','drop',0,1],
 ['아줍트','drop',0,1,'아좁트,아즙트,아즐트'],['잘라탄','drop',2,2,'젤라탄'],['미드린피','drop',1,2,'미드린-p'],['아트로핀','drop',0,1],['코솝','drop',5,5],['프레드포르테','drop',0,2],['크라비트','drop',3,3],['오큐카르핀','drop',1,1],['오큐메토론','drop',1,1],['가리유니','drop',3,2],
-['오큐플리틴','cold',1,2],['알가인','cold',0,1],
-['포러스','oint',5,3,'포리스'],['오큐프록스','oint',3,2],['리포직','oint',5,10],['옵티실드','oint',3,3,'올티실드'],['디젠타','oint',1,2]];
-const nz=t=>String(t||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[\s\-_.]/g,'');
+['오큐플리틴','cold',1,2,'오큐플리딘'],['알가인','cold',0,1,'알카인'],
+['포러스','oint',5,3,'포리스'],['오큐프록스','oint',3,2],['리포직','oint',5,10],['옵티실드','oint',3,3,'올티실드'],['디젠타','oint',1,2,'디겐타']];
+const nz=t=>String(t||'').toLowerCase().replace(/[()（）]/g,'').replace(/[\s\-_.]/g,'');
 function eyeMatch(){
   const ids=Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit),dup=new Set(EYESHEET.map(r=>r[0]).filter((n,i,a)=>a.indexOf(n)!==i));
   const ok=[],none=[],ask2=[];
@@ -1207,6 +1665,7 @@ function eyeMatch(){
     const keys=[n].concat(al?al.split(','):[]).map(nz);
     let c=ids.filter(id=>{const p=P[id],hay=[nz(p.name),nz(p.alias)];return keys.some(k=>k&&hay.some(h=>h&&(h.includes(k)||(h.length>=2&&k.includes(h)))))});
     if(dup.has(n)){const yk=id=>/연고/.test(String(P[id].name)+String(P[id].alias||''));c=c.filter(id=>eye==='oint'?yk(id):!yk(id))}
+    if(c.length>1&&!dup.has(n)){const yk2=id=>/연고/.test(String(P[id].name)+String(P[id].alias||'')),w=c.filter(id=>eye==='oint'?yk2(id):!yk2(id));if(w.length===1)c=w}
     if(c.length>1){const ex=c.filter(id=>keys.includes(nz(P[id].name)));if(ex.length===1)c=ex}
     if(c.length===1)ok.push({id:c[0],n,eye,min,unit});
     else if(c.length>1)ask2.push({n,names:c.map(id=>P[id].name)});
@@ -1221,29 +1680,152 @@ function eyeAct(pid,a){
   if(!live.length){openIn(pid,null);return}
   const l=live[live.length-1],g=changeLot(l.id,1,'adj');tch();render();toast(`${p.name} +1 · ${short(l.exp)} 기한분에 더했어요`,G[g].grp)}
 /* 약 현황 구글 시트: 분류별로 묶어 Apps Script 웹앱으로 보낸다. 주소·비밀 글자는 이 기기에만 저장(저장소에 넣지 않음) */
-const CATK=[['스테로이드',/프레드니|덱사|dexa|prednis|스테로이드|트리암/i],['항생제',/아목|클라불|오구멘|세파|세팔|엔로|바이트릴|마르보|독시|메트로니|클린다|클리다|시프로|제타신|항생|amox|clav|cef|doxy|metronid|clinda|enroflox|marbo|cipro/i],['소염·진통제',/리마딜|카프로펜|메록|멜록|메타캄|록시캄|트라마돌|가바펜|부프레노|진통|소염|나프록|rimadyl|metacam|meloxi|tramadol|gabapentin|buprenorph|carprofen|robenacoxib|오닉시/i],['위장·구토',/오메프|파모티딘|스크랄|수크랄|마로피턴|세레니아|온단|메토클로|구토|위장|지사|프로바이오|란소|라니티|ome|famot|sucral|maropitant|ondans|metoclo|제산/i],['심장·이뇨',/피모벤단|베트메딘|에날|엔라|암로|아테놀|푸로세|토르세|스피로|심장|이뇨|pimobendan|enalapril|furosemide|torasemide|spirono|benazepril|베나제/i],['호르몬·내분비',/인슐린|비토릴|카베르|티로|메티마졸|갑상|트릴로|insulin|thyro|methimazole|trilostane|levothy/i],['신경·항경련',/페노바|레베티|케프라|브로마이드|디아제|항경련|phenobarb|levetir|diazep|zonis/i],['마취·진정',/케타민|졸레틸|프로포폴|이소플|세보|덱스메|메데토|미다졸|알팍산|아티파|마취|진정|ketamine|propofol|isoflurane|sevoflu|dexmedet|medetom|atipam|midazol|alfax/i],['응급·수액',/에피네|도파민|리도카|염화칼|포도당|중탄산|수액|링거|생리식염|하트만|헤파린|epineph|dopamine|lidoc|dextrose|saline|ringer|heparin|bicarb/i],['구충·예방',/넥스가드|심장사상충|하트가드|프론트|레볼루션|브라벡토|심파리카|구충|백신|드론탈|파나쿠어|vaccine|nexgard|heartgard|revolution|bravecto|simparica|fenbendazole|펜벤다/i],['피부·귀·외용',/연고|크림|샴푸|귀세정|이어|오티|클로르헥|세척|소독|베타딘|포비돈|드레싱|무피로신|ear|otic|shampoo|chlorhex|povidone|mupirocin|스프레이/i],['영양제·보조제',/영양|비타민|오메가|밀크씨슬|유산균|관절|글루코사민|세스틸|철분|아미노|silymarin|vitamin|omega|glucosamine|probiotic/i]];
+/* 약 이름(한글 상품명·성분명·영문)으로 분류 맞추기. 위에서부터 먼저 맞는 것. 틀리면 약 정보의 '분류'에서 고르면 그게 우선이에요 */
+const CATK=[['스테로이드',/프레드니|소론도|덱사|부데소니드|트리암|스테로이드|dexa|prednis|budeson/i],
+['항진균·항바이러스',/코나졸|테르비나|팜시클로|팜시트|아시클로|conazole|terbinaf|famciclo|acyclo/i],
+['항생제',/아목|아모크라|암피실|앰씰|클라불|오구멘|세파|세팔|세프|세픽심|팔렉신|엔로플|바이트릴|마르보|마보|독시정|독시사|메트로니|후라시닐|티니다|클린다|클리다|훌그램|시프로|프로딘|지스로|아지트로|클래리|미노씬|미노사|셉트린|니트로푸란|제타신|말라론|항생|antibio|amox|clav|ceph|cef|doxy|metronid|clinda|enroflox|marbo|cipro|azithro|minocyc/i],
+['면역·항암',/아포퀠|류마이드|레플루|이무테라|이뮤란|아자티오|셀셉트|미코페놀|사이폴|사이클로스포|클로람부실|팔라디아|토세라닙|apoquel|oclacit|palladia|toceran|azathio|mycophen|c[iy]closp|leflunom|chloramb/i],
+['소염·진통제',/리마딜|카프로펜|메록|멜록|메타캄|록시캄|프레비콕스|피로콕|온시올|로베나|트라마돌|트리돌|코데|가바펜|네오펜틴|뉴론틴|프레가발|부프레노|메토카르바|진통|소염|나프록|오니시|rimadyl|metacam|meloxi|piroxi|tramadol|gabapentin|pregabal|buprenorph|carprofen|robenacox|firocox|methocarb/i],
+['위장·구토',/오메프|오엠피|에스오메|판토|파모티딘|스크랄|수크랄|마로피턴|세레니아|온단세|메토클로|맥페란|모사프리드|가스모틴|미소프로|가스토텍|설파살라|조피린|베스타제|구토|위장|지사제|프로바이오|란소|라니티|제산|omepr|famot|sucral|maropit|ondans|metoclo|mosapr|misopr|sulfasal|probiotic/i],
+['심장·이뇨',/피모벤단|베트메딘|아시메딘|에날|엔라|베나제프|베나실|라미프릴|트리테이스|암로디|텔미사|아테놀|딜티아|디곡신|실데나|이소소르|앤지비드|푸로세|라식스|토르세|토라세|토렘|스피로|다이크로|클로로티아|아세타졸|톨밥탄|톨비스|심장|이뇨|pimobend|enalap|benazep|ramipr|amlodip|telmis|atenol|furosem|torasem|torsem|spironol|tolvap|sildena/i],
+['혈전·지질',/클로피도|글로그렐|리바록사|자렐토|펜톡시|트렌탈|아스피린|겜피브|로피드|페노피브|글리펜|clopidog|rivarox|pentoxif|aspirin|gemfib|fenofib/i],
+['호르몬·내분비',/인슐린|비토릴|베토릴|카베르|티록신|씬지|메티마졸|갑상|트릴로|플로리네프|플루드로|데스모프|데소닉|엔블로|이나보글|insulin|thyro|methimaz|trilost|fludrocort|desmopr/i],
+['신경·항경련',/페노바|레비티|레베티|케프라|브로마이드|조니사|엑세그란|디아제|트라조돈|레메론|미르타|아미트립|아미트리프|플루옥|항경련|\bkbr\b|phenobarb|levetir|bromide|diazep|zonis|trazod|mirtaz|amitrip|fluoxet/i],
+['비뇨·신장',/마이토닌|베타네콜|페녹시벤|테라조신|하이조신|프라조신|탐스로|탐스오디|세벨라머|렌벨라|크레메진|비뇨|신장|bethanec|phenoxyben|terazos|prazos|tamsulos|sevelam/i],
+['간·담도·췌장',/우르소|우르콜|실리마린|레가론|레포틸|카모스타|호이콜|밀크씨슬|ursod|silymar|camostat/i],
+['호흡·알레르기',/아세틸시스|브롬헥신|테오필|페니라민|세티리|하이드록시진|유시락스|터부탈|살부타|acetylcyst|bromhex|theophyl|chlorphen|cetiriz|hydroxyz|terbutal|albuter/i],
+['마취·진정',/케타민|졸레틸|프로포폴|이소플|세보플|덱스메|메데토|미다졸|알팍산|아티파|마취|진정|ketamine|propofol|isoflurane|sevoflu|dexmedet|medetom|atipam|midazol|alfax/i],
+['응급·수액',/에피네|도파민|도부타|리도카|염화칼|포도당|중탄산|탄산수소나트륨|수액|링거|생리식염|하트만|헤파린|epineph|dopamine|dobutam|lidoc|dextrose|saline|ringer|heparin|bicarb/i],
+['구충·예방',/넥스가드|심장사상충|하트가드|프론트라인|레볼루션|브라벡토|심파리카|구충|백신|드론탈|파나쿠어|vaccine|nexgard|heartgard|revolution|bravecto|simparica|fenbendazole|펜벤다/i],
+['피부·귀·외용',/연고|크림|로션|샴푸|귀세정|이어클|오티|클로르헥|세척|소독|베타딘|포비돈|드레싱|무피로신|스프레이|\bear\b|\botic|shampoo|chlorhex|povidone|mupirocin/i],
+['영양제·보조제',/영양|비타민|삐콤|오메가|유산균|관절|글루코사민|세스틸|젠토닐|컴플리트|철분|아미노|칼시트리올|본키|vitamin|omega|glucosamine|calcitriol/i]];
+/* 표준코드 목록의 ATC(국제 약효 분류) 글자로 맞추기: 이름으로 못 맞춘 약에만 */
+const ATCC=[[/^A0[23467]|^A09/,'위장·구토'],[/^A05/,'간·담도·췌장'],[/^A10/,'호르몬·내분비'],[/^A1/,'영양제·보조제'],[/^B05/,'응급·수액'],[/^B|^C10/,'혈전·지질'],[/^C/,'심장·이뇨'],[/^J02|^J05|^D01B/,'항진균·항바이러스'],[/^J0/,'항생제'],[/^H02/,'스테로이드'],[/^H|^G03/,'호르몬·내분비'],[/^G/,'비뇨·신장'],[/^L/,'면역·항암'],[/^M|^N02/,'소염·진통제'],[/^N01|^N05C/,'마취·진정'],[/^N/,'신경·항경련'],[/^P/,'구충·예방'],[/^R/,'호흡·알레르기'],[/^S01/,'안약'],[/^S|^D/,'피부·귀·외용']];
+const CATSH={'항진균·항바이러스':'항진균','소염·진통제':'진통','위장·구토':'위장','심장·이뇨':'심장','혈전·지질':'혈전','호르몬·내분비':'호르몬','신경·항경련':'신경','비뇨·신장':'비뇨','간·담도·췌장':'간담','호흡·알레르기':'호흡','마취·진정':'마취','응급·수액':'응급','구충·예방':'구충','피부·귀·외용':'외용','영양제·보조제':'영양','면역·항암':'면역','스테로이드':'스테로'};
 const CATS=['안약'].concat(CATK.map(c=>c[0]),['기타']);
 (()=>{const o=$('pCat');o.appendChild(new Option('자동 (이름으로 맞춰요)',''));CATS.forEach(c=>o.appendChild(new Option(c,c)))})();
-function catOf(p){if(p.cat)return p.cat;if(p.eye)return '안약';const t=String(p.name||'')+' '+String(p.alias||'');for(const[n,re]of CATK)if(re.test(t))return n;return '미분류'}
-const SHHEAD=['분류','약 이름','총 개수','단위','가장 빠른 기한','기한 상태','위치','주문 기준','주문 상태'];
+function catOf(p){if(p.cat)return p.cat;if(p.eye)return '안약';const cs=Object.values(p.codes||{}),t=[p.name,p.alias,...cs.map(c=>c.nm)].join(' ');for(const[n,re]of CATK)if(re.test(t))return n;
+  const a=p.atc||(cs.find(c=>c.atc)||{}).atc;if(a)for(const[re,n]of ATCC)if(re.test(a))return n;return '미분류'}
+const SHHEAD=['분류','약 이름','총 개수','단위','가장 빠른 기한','기한 상태','위치','주문 기준','주문 상태','최근 들어온 날'];
 function shRows(){
   const co=CATS.concat(['미분류']),eyeN={drop:'점안액',cold:'냉장 점안액',oint:'안연고'};
   return Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit).map(id=>{const p=P[id],x=stat(id),live=x.ls.filter(l=>days(l.exp)>=0),f=live[0],d=f?days(f.exp):null,c=catOf(p);
-    return{c,n:p.name,r:[c+(p.eye?' · '+eyeN[p.eye]:''),p.name,x.tot,un(p),f?f.exp:'',x.expd>0?'기한 지난 '+x.expd:(d!==null&&d<=30?'30일 이내':''),p.loc||'',x.off?'기준 없음':(+p.min>0?p.min+' 이하 주문':'다 쓰면 주문')+(+p.ordUnit>0?' (최소 '+p.ordUnit+')':''),x.need?'주문 필요':(x.ordd?'주문함':'')]}})
+    return{c,n:p.name,r:[c+(p.eye?' · '+eyeN[p.eye]:''),p.name,x.tot,un(p),f?f.exp:'',x.expd>0?'기한 지난 '+x.expd:(d!==null&&d<=30?'30일 이내':''),[locOf(p),stoOf(p)&&'보관: '+stoOf(p)].filter(Boolean).join(' / '),x.off?'기준 없음':(+p.min>0?p.min+' 이하 주문':'다 쓰면 주문')+(+p.ordUnit>0?' (최소 '+p.ordUnit+')':''),x.need?'주문 필요':(x.ordd?'주문함':''),lotIn(id)?ymd(new Date(lotIn(id))):'']}})
     .sort((a,b)=>(co.indexOf(a.c)-co.indexOf(b.c))||String(a.r[0]).localeCompare(b.r[0],'ko')||a.n.localeCompare(b.n,'ko')).map(o=>o.r)}
+/* 이 약이 마지막으로 입고된 때(2026-12-24 판부터 상자 묶음에 inAt 으로 남겨요) */
+const lotIn=pid=>Math.max(0,...Object.values(L).filter(l=>l.pid===pid).map(l=>+l.inAt||0));
+/* ---------- 📊 정리표: 약 분류표 · 검사 시약표 · 규칙 ----------
+   앱의 지금 값으로 바로 그려서, 새로 들어온 약도 저절로 분류에 들어가요. 엑셀 파일·붙여넣기용 복사·구글 시트로도 내보내요 */
+let rpTab='drug',rpF='',rpUse=null;
+const NEWD=14,DEVN={NX700:'혈청화학 · NX700',ISMART:'혈액가스 · i-Smart',BC2800:'CBC · BC-2800',AU10V:'호르몬 · AU10V',ANIKO:'신속 키트 · AniKo',SAA:'SAA · V200'},md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()};
+/* 실제 차감이 시작된 뒤에는 최근 30일 'LIS 자동' 기록으로 사용량을 세요(7일치가 쌓이기 전에는 12월 기록) */
+async function fetchUse(){if(rpUse&&Date.now()-rpUse.t<6e5)return;try{const j=x=>encodeURIComponent(JSON.stringify(x)),d=await api('GET','logs',undefined,`&orderBy=${j('$key')}&startAt=${j('gL'+(Date.now()-30*864e5))}&endAt=${j('gL\uf8ff')}`),by={};let t0=Date.now(),n=0;
+  for(const k in d||{}){const g=d[k];if(!g||g.undone||g.type!=='open'||!(g.d<0))continue;by[g.pid]=(by[g.pid]||0)-g.d;n++;t0=Math.min(t0,+g.t||t0)}rpUse={t:Date.now(),by,n,d:Math.min(30,Math.ceil((Date.now()-t0)/864e5))};rpDraw()}catch(e){}}
+const useLive=()=>!!(rpUse&&rpUse.n&&rpUse.d>=7);
+function kitRows(){const out=[],done=new Set(),base=ks=>({n:ks.reduce((a,k)=>a+((LISU[k]||[0])[0]),0),d:LISD});
+  Object.keys(P).filter(id=>P[id].kit).forEach(id=>{const ks=lisOf(P[id]);ks.forEach(k=>done.add(k));out.push({id,p:P[id],x:stat(id),ks,dev:ks.length?ks[0].split('|')[0]:'',u:useLive()?{n:rpUse.by[id]||0,d:rpUse.d}:base(ks)})});
+  [...new Set([...Object.keys(LISN),...unkList()])].filter(k=>!done.has(k)).forEach(k=>out.push({k,ks:[k],dev:k.split('|')[0],u:base([k])}));
+  const o=Object.keys(DEVN),ix=d=>{const i=o.indexOf(d);return i<0?99:i};return out.sort((a,b)=>ix(a.dev)-ix(b.dev)||b.u.n-a.u.n||String(a.p?a.p.name:lisLab(a.k)).localeCompare(String(b.p?b.p.name:lisLab(b.k)),'ko'))}
+const perDay=u=>u.d?u.n/u.d:0,lastD=o=>{const v=perDay(o.u);return o.x&&v>0?Math.floor(o.x.tot/v):null};
+const KHEAD=['장비','검사 항목','키트 이름','쓴 개수','기간(일)','하루 평균','남은 재고','며칠분','한 박스 개수','주문 기준','주문 상태','가장 빠른 기한','개봉 후 유효일'];
+function kitSheet(){return kitRows().map(o=>[DEVN[o.dev]||'검사 연결 없음',o.ks.map(lisLab).join(', '),o.p?o.p.name:'(등록 전)',o.u.n,o.u.d,Math.round(perDay(o.u)*10)/10,o.x?o.x.tot:'',lastD(o)??'',o.p?kitPer(o.p):'',o.p?(o.x.off?'기준 없음':(+o.p.min||0)+' 이하 주문'):(LISP[o.k]||{}).min||LISW[o.k]?`추천 ${(LISP[o.k]||{}).min||LISW[o.k]} 이하`:'',o.x?(o.x.need?'주문 필요':o.x.ordd?'주문함':''):'',o.x&&o.x.ls.find(l=>days(l.exp)>=0)?.exp||'',o.p&&o.p.packDays||(LISP[o.k]||{}).packDays||''])}
+function rpOpen(t){rpTab=t||rpTab;$('rpBox').hidden=false;$('rpBox').scrollTop=0;if(rpTab==='kit')fetchUse();rpDraw()}
+function rpDraw(){if($('rpBox').hidden)return;document.querySelectorAll('[data-rp]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rp===rpTab));
+  const c=shGet(),act=rpTab==='rule'?'':`<div class="rpA"><button type="button" data-rx="csv">⬇ 엑셀 파일</button><button type="button" data-rx="copy">📋 복사 (시트에 붙여넣기)</button>${c.url&&c.key?'<button type="button" data-rx="send">📤 구글 시트로 보내기</button>':'<button type="button" data-rx="set">📤 구글 시트 연결</button>'}${shOpen()?`<a href="${esc(shOpen())}" target="_blank" rel="noopener">📄 시트 열기</a>`:''}</div>`;
+  $('rpB').innerHTML=act+(rpTab==='drug'?rpDrug():rpTab==='kit'?rpKit():rpRule())}
+function rpDrug(){const all=Object.keys(P).filter(id=>P[id]&&P[id].name&&!P[id].kit).map(id=>{const x=stat(id),t=Math.max(lotIn(id),+P[id].created||0),f=x.ls.find(l=>days(l.exp)>=0);return {id,p:P[id],x,c:catOf(P[id]),t,isNew:Date.now()-t<NEWD*864e5,f,d:f?days(f.exp):null}});
+  const F=[['','전체',()=>true],['new','새로 들어온 약',o=>o.isNew],['ord','주문 필요',o=>o.x.need],['30','기한 30일',o=>o.x.expd>0||(o.d!==null&&o.d<=30)],['none','미분류',o=>o.c==='미분류']];
+  const fn=(F.find(f=>f[0]===rpF)||F[0])[2],rows=all.filter(fn),cs=['미분류',...CATS].filter(c=>rows.some(o=>o.c===c));
+  const opt='<option value="">분류 고르기</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+  const row=o=>{const st=o.x.need?'<span class="tag t-ord">주문 필요</span>':o.x.ordd?'<span class="tag t-ordd">주문함</span>':'',ord=o.x.off?'주문 알림 없음':+o.p.min>0?qTxt(o.p,+o.p.min)+' 이하 주문':'다 쓰면 주문',ex=o.f?`${esc(short(o.f.exp))}<small>D-${o.d}</small>`:'<small>없음</small>';
+    return `<tr><td><button type="button" class="ln" data-rpid="${esc(o.id)}">${esc(o.p.name)}</button>${o.isNew?`<span class="tag t-cnt">새로 ${md(o.t)}</span>`:''}${st}<small class="n">${esc([locOf(o.p)||'자리 없음',ord].join(' · '))}</small>${o.c==='미분류'?`<select data-rpc="${esc(o.id)}" aria-label="${esc(o.p.name)} 분류">${opt}</select>`:''}</td><td class="r"><b>${esc(countsIn(o.p)?o.x.tot+un(o.p):qTxt(o.p,o.x.tot))}</b>${o.x.expd?`<small style="color:var(--red)">지난 것 ${esc(o.x.expd)}</small>`:''}</td><td class="r">${ex}</td><td class="w">${esc(locOf(o.p)||'-')}${stoOf(o.p)?'<small>보관: '+esc(stoOf(o.p))+'</small>':''}</td><td class="w">${esc(ord)}</td><td class="w r">${lotIn(o.id)?md(lotIn(o.id)):'-'}</td></tr>`};
+  return `<div class="lchips">${F.map(([k,l,f])=>{const n=all.filter(f).length;return k&&!n?'':`<button type="button" data-rf="${k}" aria-pressed="${rpF===k}">${l} ${n}</button>`}).join('')}</div>`+(cs.length?cs.map((c,gi)=>{const g=rows.filter(o=>o.c===c).sort((a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ko')),sp=c==='미분류'?[]:spotCats(c);
+    return `<h3 class="rg">${esc(c)} <small>${g.length}종${c==='미분류'?' · 분류를 골라 주세요':sp.length?' · 주로 '+esc(SPOT[sp[0][0]].l):''}</small></h3><table class="rt${gi?' nh':''}"><thead><tr><th>약 이름</th><th class="r">남은 재고</th><th class="r">기한</th><th class="w">쓰는 곳</th><th class="w">주문 기준</th><th class="w r">들어온 날</th></tr></thead><tbody>${g.map(row).join('')}</tbody></table>`}).join(''):'<div class="empty">해당하는 약이 없어요.</div>')}
+function rpKit(){const R=kitRows(),live=useLive(),ds=[...new Set(R.map(o=>o.dev))];
+  const row=o=>{const v=perDay(o.u),ld=lastD(o),rec=(LISP[o.k]||{}).min||LISW[o.k];return `<tr><td>${o.p?`<button type="button" class="ln" data-rpid="${esc(o.id)}">${esc(o.p.name)}</button>${o.x.need?'<span class="tag t-ord">주문 필요</span>':o.x.ordd?'<span class="tag t-ordd">주문함</span>':''}`:`<b>${esc(lisLab(o.k))}</b>`}<small>${esc([v?`하루 ${v<.05?'0.1개 아래':Math.round(v*10)/10+'개'}`:'',o.p?(o.x.off?'주문 기준 없음':(+o.p.min||0)+'개 이하 주문'):rec?`주문 기준 추천 ${rec}개`:''].filter(Boolean).join(' · '))}</small></td><td class="r"><b>${o.u.n}</b></td><td class="r">${o.p?`<b>${esc(o.x.tot)}개</b><small>${ld===null?'':ld>99?'99일 넘음':ld+'일분'}</small>`:`<button type="button" class="go" data-rk="${esc(o.k)}">등록</button>`}</td><td class="w r">${o.p?kitPer(o.p)+'개':'-'}</td><td class="w r">${o.x&&o.x.ls.find(l=>days(l.exp)>=0)?esc(short(o.x.ls.find(l=>days(l.exp)>=0).exp)):'-'}</td></tr>`};
+  return `<div class="nst${live?' g':''}">${live?`최근 ${rpUse.d}일 동안 자동으로 빠진 개수 기준이에요`:'🧪 자동 차감은 아직 시험 중이에요. 쓴 개수는 12/6~23(18일) 검사 기록 기준이에요'}</div>`+ds.map((d,gi)=>{const g=R.filter(o=>o.dev===d);return `<h3 class="rg">${esc(DEVN[d]||'검사 연결 없는 키트')} <small>${g.filter(o=>o.p).length}/${g.length} 등록</small></h3><table class="rt${gi?' nh':''}"><thead><tr><th>검사·키트</th><th class="r">쓴 개수</th><th class="r">남은 재고</th><th class="w r">한 박스</th><th class="w r">기한</th></tr></thead><tbody>${g.map(row).join('')}</tbody></table>`}).join('')}
+function rpRule(){const m=CATS.map(c=>[c,spotCats(c)]).filter(x=>x[1].length),T=(h,b)=>`<h3>${h}</h3>${b}`,U=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  return `<div class="ru">`+T('1. 들어오면 모두 바코드로 입고',U(['약·안약·연고·검사 시약 모두 위쪽 <b>[입고]</b>를 누르고 상자 바코드를 찍어요.','네모난 점무늬(2D) 바코드가 있으면 그걸 찍어요. 기한·제조번호·일련번호가 저절로 들어가요. 줄 바코드만 있으면 기한을 달력에서 골라요.','처음 들어온 것은 이름·세는 방법·한 통 수량·자리를 한 번만 적어요. 다음부터는 찍기만 하면 돼요.','묶음(10병) 바코드는 처음 한 번 몇 개인지 적어요. 묶음을 찍었으면 안에 든 낱개는 또 찍지 않아요.','향정 약은 이 앱에 넣지 않아요.']))
+  +T('2. 종류마다 세는 법','<table class="rt"><thead><tr><th>종류</th><th>세는 단위</th><th>쓸 때</th><th>맞출 때</th></tr></thead><tbody>'+[['보통 약','안 뜯은 상자·병','새 상자를 열 때 <b>[개봉]</b> 찍기','어긋났을 때만'],['낱알 약','알 (열린 통까지)','처방이 나가면 자동 <small>준비 중</small>','안 뜯은 통 + 열린 통에 남은 알'],['안약·안연고','병·개','찍지 않아요','안약관리에서 −/+'],['덜어 쓰는 큰 통','통 + 남은 %','찍지 않아요','정기 확인에서 %'],['검사 시약','개·장 (열린 박스까지)','검사 결과가 오면 자동 <small>시험 중</small>','키트를 눌러 개수 맞추기']].map(r=>`<tr>${r.map((x,i)=>`<td>${i?x:'<b>'+x+'</b>'}</td>`).join('')}</tr>`).join('')+'</tbody></table>')
+  +T('3. 같은 약인지 정하기',U(['이름이 같아도 <b>함량이 다르면 다른 약</b>이에요.','30정·100정처럼 <b>포장만 다르면 같은 약</b>이에요. 바코드만 추가하고 재고는 하나로 모아요.','일련번호로 같은 상자를 두 번 입고·개봉하는 걸 막아요. 일련번호가 없는 줄 바코드는 상자를 구분할 수 없어서 한 번 물어봐요.']))
+  +T('4. 분류와 자리',U(['이름을 보고 저절로 분류해요. 틀리면 약 정보의 분류에서 고르면 그게 우선이에요.','새로 들어온 약이 분류되지 않으면 약 분류표 맨 위 <b>미분류</b>에 모여요.','같은 분류는 같은 칸에 모아요. 등록할 때 그 분류가 모인 칸을 추천해요.']))+(m.length?'<table class="rt"><thead><tr><th>분류</th><th>주로 있는 칸</th></tr></thead><tbody>'+m.map(([c,l])=>`<tr><td>${esc(c)}</td><td>${esc(SPOT[l[0][0]].l)} <small style="display:inline">(${l[0][1]}종${l.length>1?`, 다른 칸 ${l.slice(1).reduce((a,x)=>a+x[1],0)}종`:''})</small></td></tr>`).join('')+'</tbody></table>':'')
+  +T('5. 주문',U(['남은 개수가 약마다 정한 <b>주문 기준 이하</b>가 되면 주문 필요로 떠요. 기한이 지난 것은 세지 않아요.','주문서를 만들고 [주문했어요]를 누르면 주문함이 되고, 주문한 만큼 다 들어오면 풀려요.','검사 시약의 주문 기준은 <b>가장 바쁜 한 주에 쓴 개수</b>를 추천해요.','혈액가스는 새 팩을 열 때 <b>[개봉]</b>으로 바코드를 찍어요. 그때부터 21일을 세고, 지나면 버려요. 안 뜯은 새 팩이 없으면 바로 주문해요.']))
+  +T('6. 유통기한',U(['기한이 빠른 것부터 써요. 더 빠른 상자가 있으면 개봉할 때 알려 줘요.','90일 전부터 임박, 30일 전부터 빨리 써야 할 것으로 표시해요.']))+'</div>'}
+const rpData=()=>rpTab==='kit'?{name:'검사 시약',head:KHEAD,rows:kitSheet()}:{name:'약 분류표',head:SHHEAD,rows:shRows()};
+$('rpBtn').onclick=()=>rpOpen();$('rpX').onclick=()=>{$('rpBox').hidden=true};
+$('rpBox').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.rp){rpTab=d.rp;$('rpBox').scrollTop=0;if(rpTab==='kit')fetchUse();rpDraw()}else if('rf' in d){rpF=d.rf;rpDraw()}else if(d.rpid)openP(d.rpid,null);
+  else if(d.rk)openP(null,null,{preset:{name:`${lisLab(d.rk)} ${/^NX700/.test(d.rk)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[d.rk]:1},min:0,...(LISP[d.rk]||{})}});
+  else if(d.rx==='set')shPanel(true);else if(d.rx==='send')shPanel(false);
+  else if(d.rx==='csv'){const t=rpData(),q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',u=URL.createObjectURL(new Blob(['\ufeff'+[t.head,...t.rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=`${t.name.replace(/ /g,'')}_${ymd(today())}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast(`${t.name} ${t.rows.length}줄을 엑셀 파일로 저장했어요`)}
+  else if(d.rx==='copy'){const t=rpData();try{await navigator.clipboard.writeText([t.head,...t.rows].map(r=>r.map(x=>String(x??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n'));toast('복사했어요. 구글 시트나 엑셀의 빈 칸에 붙여 넣으세요')}catch{toast('복사가 막혔어요. 엑셀 파일로 저장해 주세요')}}});
+$('rpBox').addEventListener('change',e=>{const c=e.target.closest('[data-rpc]');if(c&&c.value){patchP(c.dataset.rpc,{cat:c.value});render();toast(`${P[c.dataset.rpc].name} → ${c.value}`)}});
 const SHK='exp-sheet',shGet=()=>{try{return JSON.parse(localStorage.getItem(SHK)||'null')||{}}catch(e){return{}}},shSet=v=>{try{localStorage.setItem(SHK,JSON.stringify(v))}catch(e){}};
+/* 시트 여는 주소는 다른 기기에서도 단추 하나로 열리게 병원 저장소(core/cfg/sheet)에 함께 둬요. 보내는 주소와 비밀 글자는 이 기기에만 */
+const shOpen=()=>{const u=shGet().open||(T.cfg&&T.cfg.sheet&&T.cfg.sheet.open)||'';return /^https:\/\/docs\.google\.com\//.test(u)?u:''};
 function shPanel(edit){
   const box=$('nmBox');box.textContent='';const PN=mk('div','nmP');box.appendChild(PN);box.hidden=false;const c=shGet(),btn=(t,f,cls)=>{const b=mk('button',cls||'',t);b.type='button';b.onclick=f;b.style.margin='4px 4px 0 0';return b},close=btn('닫기',()=>{box.hidden=true});
-  PN.appendChild(mk('h2','','약 현황 구글 시트'));
+  PN.appendChild(mk('h2','','구글 시트로 보내기'));
   if(c.url&&c.key&&!edit){
-    const st=mk('p','','분류별 최신 현황을 시트에 덮어써요. 개수·유통기한은 지금 앱 기준이에요.');st.style.margin='6px 0';PN.appendChild(st);
-    PN.appendChild(btn('시트로 보내기',async()=>{st.textContent='보내는 중…';try{const rows=shRows(),r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,head:SHHEAD,rows})}),j=await r.json();st.textContent=j&&j.ok?`✅ ${j.n}종을 보냈어요. 시트에서 확인하세요.`:'❌ 시트가 거절했어요: '+(j&&j.error||'알 수 없음')}catch(e){st.textContent='❌ 못 보냈어요. 보내는 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'}},'pri'));
-    if(c.open){const a=mk('a','','시트 열기');a.href=c.open;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;margin:4px 4px 0 0;padding:10px 14px;text-decoration:underline';PN.appendChild(a)}
+    const st=mk('p','','약 분류표와 검사 시약표를 시트 두 장에 덮어써요. 개수·유통기한은 지금 앱 기준이에요.');st.style.margin='6px 0';PN.appendChild(st);
+    PN.appendChild(btn('시트로 보내기',async()=>{st.textContent='보내는 중…';try{const rows=shRows(),r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,head:SHHEAD,rows,tabs:[{name:'약 현황',head:SHHEAD,rows},{name:'검사 시약',head:KHEAD,rows:kitSheet()}]})}),j=await r.json();st.textContent=j&&j.ok?`✅ 약 ${rows.length}종${j.t>1?'과 검사 시약':''}을 보냈어요. 시트에서 확인하세요.${j.t>1?'':' (검사 시약까지 받으려면 시트의 스크립트를 새것으로 바꿔 주세요)'}`:'❌ 시트가 거절했어요: '+(j&&j.error||'알 수 없음')}catch(e){st.textContent='❌ 못 보냈어요. 보내는 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'}},'pri'));
+    if(shOpen()){const a=mk('a','','시트 열기');a.href=shOpen();a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;margin:4px 4px 0 0;padding:10px 14px;text-decoration:underline';PN.appendChild(a)}
     PN.appendChild(btn('설정 바꾸기',()=>shPanel(true)));PN.appendChild(close);return}
-  const hp=mk('p','','처음 한 번만 설정해요. 이 기기에만 저장돼요(저장소에는 안 올라가요).');hp.style.margin='6px 0';PN.appendChild(hp);
-  const f=(l,k,ph)=>{PN.appendChild(mk('label','',l));const i=mk('input');i.value=c[k]||'';i.placeholder=ph;i.autocomplete='off';i.dataset.k=k;PN.appendChild(i)};
-  f('보내는 주소 (Apps Script 웹앱 주소)','url','https://script.google.com/macros/s/…/exec');f('비밀 글자 (스크립트에 적은 것과 같게)','key','');f('시트 열기 주소 (구글 시트 링크)','open','https://docs.google.com/spreadsheets/d/…');
-  PN.appendChild(btn('저장',()=>{const v={};PN.querySelectorAll('input[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());if(v.url&&!/^https:\/\/script\.google\.com\//.test(v.url)){say('보내는 주소는 script.google.com 으로 시작해야 해요');return}shSet(v);shPanel(false)},'pri'));PN.appendChild(close)}
+  const hp=mk('p','','처음 한 번만 하면 돼요. PC에서 하는 게 편해요.');hp.style.margin='6px 0';PN.appendChild(hp);
+  const key=c.key||[...crypto.getRandomValues(new Uint8Array(10))].map(b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join(''),ol=mk('ol');ol.style.cssText='margin:8px 0 12px;padding-left:22px;font-size:15px';PN.appendChild(ol);
+  const li=(t,...x)=>{const l=mk('li','',t);l.style.margin='10px 0';if(x.length)l.append(mk('br'),...x);ol.appendChild(l)},lk=(t,u)=>{const a=mk('a','',t);a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;margin:4px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px';return a};
+  li('구글 시트를 하나 새로 만들어요.',lk('새 시트 열기','https://sheets.new'));
+  const cp=btn('📋 붙여 넣을 글 복사',async()=>{try{const t=await (await fetch('sheet-script.gs')).text(),k=PN.querySelector('[data-k=key]').value.trim()||key;await navigator.clipboard.writeText(t.replace("'여기에-비밀-글자'",JSON.stringify(k)));cp.textContent='✅ 복사했어요'}catch(e){cp.textContent='복사가 막혔어요 · 다시 눌러 주세요'}});
+  li('그 시트에서 확장 프로그램 → Apps Script를 열고, 있던 글을 모두 지운 뒤 붙여 넣고 저장해요.',cp);
+  li('오른쪽 위 배포 → 새 배포 → 톱니바퀴에서 웹 앱 → 액세스 권한을 모든 사용자로 → 배포. 권한을 물으면 허용해요.');
+  li('나온 웹 앱 주소와 시트 주소를 아래에 붙여 넣고 저장해요.');
+  const f=(l,k,ph,v)=>{PN.appendChild(mk('label','',l));const i=mk('input');i.value=c[k]||v||'';i.placeholder=ph;i.autocomplete='off';i.dataset.k=k;PN.appendChild(i)};
+  f('웹 앱 주소','url','https://script.google.com/macros/s/…/exec');f('시트 주소 (다른 기기에서도 열 수 있게 함께 저장돼요)','open','https://docs.google.com/spreadsheets/d/…',shOpen());f('비밀 글자 (저절로 만들었어요. 그대로 두세요)','key','',key);
+  const er=mk('p','');er.style.cssText='margin:6px 0;color:var(--red)';PN.appendChild(er);
+  PN.appendChild(btn('저장',()=>{const v={};PN.querySelectorAll('input[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());if(!/^https:\/\/script\.google\.com\//.test(v.url)){er.textContent='웹 앱 주소는 https://script.google.com/ 으로 시작해요';return}if(v.open&&!/^https:\/\/docs\.google\.com\//.test(v.open)){er.textContent='시트 주소는 https://docs.google.com/ 으로 시작해요';return}
+    if(v.open&&v.open!==((T.cfg&&T.cfg.sheet||{}).open||'')){enq('PUT','core/cfg/sheet',{open:v.open});setAt(['cfg','sheet'],{open:v.open})}shSet(v);shPanel(false);rpDraw()},'pri'));PN.appendChild(close)}
+/* ---------- ⚙ 도구 ---------- */
+function toolPN(t,sub){const box=$('nmBox');box.textContent='';const PN=mk('div','nmP');PN.append(mk('h2','',t),mk('p','',sub));box.appendChild(PN);box.hidden=false;return PN}
+const toolEnd=(PN,...bs)=>{const d=mk('div','acts');bs.forEach(b=>d.appendChild(b));const c=mk('button','','닫기');c.type='button';c.onclick=()=>{$('nmBox').hidden=true;render()};d.appendChild(c);PN.appendChild(d)};
+const toolB=(t,cls,f)=>{const b=mk('button',cls||'',t);b.type='button';b.onclick=f;return b};
+/* 한 통에 몇 알인지 모르는 약을 한 화면에서 채우기. 처방에 연결된 약이 맨 위 */
+function perView(){const ids=Object.keys(P).filter(k=>!P[k].kit&&!P[k].eye&&!P[k].lvl&&!perOf(P[k])).sort((a,b)=>(rxOf(P[b]).length>0)-(rxOf(P[a]).length>0)||String(P[a].name).localeCompare(String(P[b].name),'ko'));
+  const PN=toolPN('한 통 수량 채우기',ids.length?`아직 모르는 약 ${ids.length}종이에요. 아는 것만 적고 저장하세요. 개수나 세는 방법은 바뀌지 않아요.`:'모든 약의 한 통 수량이 적혀 있어요.');if(!ids.length){toolEnd(PN);return}
+  const g=mk('div');ids.forEach(k=>{const r=mk('label');r.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;margin:0 0 6px;font-size:15px';const n=mk('span','',P[k].name+(rxOf(P[k]).length?' 💊':'')),i=mk('input');i.type='number';i.inputMode='numeric';i.min='1';i.placeholder='알';i.dataset.k=k;r.append(n,i);g.appendChild(r)});PN.appendChild(g);
+  const st=mk('p','','');PN.appendChild(st);const find=toolB('표준코드 목록에서 찾기','',async()=>{let c=0,i=0;const ins=[...g.querySelectorAll('input')];for(const e of ins){st.textContent=`찾는 중 ${++i}/${ins.length} · 찾음 ${c}`;const gt=P[e.dataset.k]?.gtin;if(e.value||!gt)continue;const r=await lookup(gt);if(r&&r.per){e.value=r.per;c++}}st.textContent=`${c}종을 찾았어요. 확인하고 저장하세요.`});find.hidden=true;
+  fetch('codes/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(m&&m.qty)find.hidden=false}).catch(()=>{});
+  toolEnd(PN,find,toolB('저장','pri',()=>{let c=0;g.querySelectorAll('input').forEach(e=>{const n=Math.floor(+e.value)||0,k=e.dataset.k;if(n>0&&P[k]){patchP(k,{per:n});if(P[k].gtin)addCode(k,P[k].gtin,{per:n});c++}});$('nmBox').hidden=true;render();say(`한 통 수량 ${c}종을 저장했어요`)}))}
+$('perBtn').onclick=perView;
+/* 같은 약이 두 번 등록된 짝 찾기: 표준코드 품목이 같거나 이름·함량이 같음 */
+async function dupPairs(){const ids=Object.keys(P).filter(k=>!P[k].kit),out=[];let no=[];try{no=JSON.parse(lsg('exp-nodup')||'[]')}catch(e){}
+  const bs={};ids.forEach(k=>{bs[k]=codeKeys(P[k]).filter(c=>/^\d{14}$/.test(c)&&kdBase(c))});
+  for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=ids[i],b=ids[j];if(no.includes([a,b].sort().join('|')))continue;
+    const c=bs[a].find(x=>bs[b].some(y=>kdBase(y)===kdBase(x)));let why='';
+    if(c&&await lookup(c))why='표준코드 품목이 같음';   // 표준코드 목록에 있는 번호일 때만(동물약 번호는 앞자리가 같아도 다른 약일 수 있어요)
+    else if(nmHead(P[a].name)===nmHead(P[b].name)&&sameName(P[a].name,P[b].name)&&nmNums(P[a].name).length&&nmNums(P[b].name).length)why='이름·함량이 같음';
+    if(why)out.push([a,b,why])}
+  return out}
+/* from 을 to 에 합치기: 재고·바코드·처방 이름을 옮기고 from 은 목록에서 지워요 */
+function mergeP(from,to){const a=P[from],b=P[to];if(!a||!b)return;Object.keys(L).filter(k=>L[k].pid===from).forEach(k=>{L[k].pid=to;enq('PATCH',pathOf('lots',k),{pid:to})});LIdx=null;
+  codeKeys(a).forEach(k=>{const g=cKey(a.gtin)===k?a.gtin:k,c=(a.codes||{})[k]||{};addCode(to,g,{...c,...(!c.per&&g===a.gtin&&+a.per>0?{per:+a.per}:{})})});
+  for(const f of ['rx','lis'])if(a[f]){b[f]={...(b[f]||{}),...a[f]};enq('PATCH',pathOf('products',to)+'/'+f,clean(a[f]))}
+  const al=[b.alias,a.name!==b.name?a.name:'',a.alias].filter(Boolean).join(', ').slice(0,200);patchP(to,{...(al!==(b.alias||'')?{alias:al}:{}),...(!b.spot&&!b.loc&&(a.spot||a.loc)?{spot:a.spot||'',loc:a.loc||''}:{})});
+  put('logs',rid('g'),{t:Date.now(),type:'merge',pid:to,lid:'',d:0,from:0,to:0,name:`${a.name} → ${b.name}`,exp:'',grp:rid('x'),by:me||''});drop('products',from)}
+async function dupView(){const ps=await dupPairs(),PN=toolPN('같은 약 두 번 등록된 것',ps.length?`${ps.length}쌍을 찾았어요. 남길 쪽을 누르면 재고·바코드·처방 이름이 그쪽으로 모여요. 되돌리기는 없으니 확인하고 누르세요.`:'겹쳐 보이는 약이 없어요.');
+  ps.slice(0,30).forEach(([a,b,why])=>{const d=mk('div','sugp');d.append(mk('b','',P[a].name+'  ↔  '+P[b].name),mk('div','',`${why} · 재고 ${qTxt(P[a],stat(a).tot)} / ${qTxt(P[b],stat(b).tot)}`));
+    if(countsIn(P[a])!==countsIn(P[b]))d.append(mk('div','','하나는 상자, 하나는 낱알로 세고 있어요. 약 정보에서 세는 방법을 먼저 같게 해 주세요.'));
+    else [[b,a],[a,b]].forEach(([f,t])=>d.appendChild(toolB(`"${P[t].name}"(으)로 합치기`,'',()=>{$('nmBox').hidden=true;ask('이 약으로 합칠까요?',`"${P[f].name}"의 재고 ${qTxt(P[f],stat(f).tot)}와 바코드를 "${P[t].name}"(으)로 옮기고, "${P[f].name}"은(는) 목록에서 지워요. 되돌릴 수 없어요.`,[['합치기','pri',()=>{mergeP(f,t);render();dupView()}]])})));
+    d.appendChild(toolB('다른 약이에요','',()=>{let no=[];try{no=JSON.parse(lsg('exp-nodup')||'[]')}catch(e){}no.push([a,b].sort().join('|'));lss('exp-nodup',JSON.stringify(no.slice(-300)));dupView()}));PN.appendChild(d)});
+  toolEnd(PN)}
+$('dupBtn').onclick=dupView;
+/* 최근 찍은 바코드 원문: 이상하게 읽힐 때 복사해서 보내기 */
+const codeTxt=c=>[c.kind,c.gtin||'번호 없음',c.exp?'기한 '+c.exp:'기한 없음',c.lot?'로트 '+c.lot:'',c.serial?'일련 '+c.serial:'일련 없음',c.guess?'추측':'',c.chk===false?'검증 틀림':''].filter(Boolean).join(' · ');
+async function rcnView(){const PN=toolPN('최근 찍은 바코드','이 기기에서 방금 찍은 것과, 다른 기기에서 약으로 이어지지 않은 바코드예요. ␝ 는 칸 구분자예요. 이상하면 [모두 복사]로 보내 주세요.');const l=RCN.map(x=>({t:x.t,raw:x.raw,s:codeTxt(x.c)}));
+  try{const j=x=>encodeURIComponent(JSON.stringify(x)),d=await api('GET','logs',undefined,`&orderBy=${j('$key')}&startAt=${j('c')}&endAt=${j('c\uf8ff')}&limitToLast=40`);Object.values(d||{}).sort((a,b)=>b.t-a.t).forEach(g=>{if(g.raw&&!l.some(x=>x.raw===g.raw))l.push({t:g.t,raw:g.raw,s:({qr:'설명서 QR',sscc:'물류 번호',open:'등록 안 된 약(개봉)'})[g.w]||g.w,by:g.by})})}catch(e){}
+  const f=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  if(!l.length)PN.appendChild(mk('p','','아직 찍은 바코드가 없어요.'));l.forEach(x=>{const d=mk('div','lg'),i=mk('div');i.append(mk('span','raw',x.raw),mk('small','',`${f(x.t)}${x.by?' · '+x.by:''} · ${x.s}`));d.appendChild(i);PN.appendChild(d)});
+  toolEnd(PN,toolB('모두 복사','pri',async()=>{try{await navigator.clipboard.writeText(l.map(x=>`${f(x.t)}\t${x.raw}\t${x.s}`).join('\n'));say('복사했어요')}catch{say('복사가 막혔습니다.')}}))}
+$('rcnBtn').onclick=rcnView;
 $('shBtn').onclick=()=>shPanel(false);
 function chkAct(pid,a,v){
   const p=P[pid];if(!p)return;const ls=lotsOf(pid);
@@ -1252,21 +1834,21 @@ function chkAct(pid,a,v){
   if(a==='p'){if(!ls.length){openIn(pid,null);return}const g=changeLot(ls[ls.length-1].id,1,'adj');patchP(pid,{chk:Date.now()});render();toast(`${p.name} +1 (실사 조정)`,G[g].grp);return}
   patchP(pid,{chk:Date.now()});render();say(`${p.name} 확인 완료`)}
 $('copyBtn').addEventListener('click',async()=>{
-  const all=Object.keys(P).map(stat);let txt;
-  if(tab==='order'){const l=all.filter(x=>x.need),nd=all.filter(x=>x.ordd).length;txt=`[주문 필요 약품 ${ymd(today())}]\n`+(nd?`(이미 주문함 ${nd}개는 뺐어요)\n`:'')+(l.length?l.map(x=>`- ${x.p.name} (${x.lvlOrd?'잔량 '+x.p.pct+'%':'미개봉 '+x.tot+un(x.p)+' / 최소 '+x.p.min+un(x.p)})${+x.p.ordUnit>0?' · 주문 최소 '+x.p.ordUnit+un(x.p):''}`).join('\n'):'없음')}
-  else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}상자${locOf(x.p)?' / '+locOf(x.p):''}${stoOf(x.p)?' / 보관: '+stoOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
+  const all=Object.keys(P).filter(k=>!P[k].kit).map(stat);let txt;
+  if(tab==='order'){const l=all.filter(x=>x.need),nd=all.filter(x=>x.ordd).length;txt=`[주문 필요 약품 ${ymd(today())}]\n`+(nd?`(이미 주문함 ${nd}개는 뺐어요)\n`:'')+(l.length?l.map(x=>`- ${x.p.name} (${x.lvlOrd?'잔량 '+x.p.pct+'%':(countsIn(x.p)?'남은 ':'미개봉 ')+qTxt(x.p,x.tot)+' / 최소 '+(+x.p.min||0)+un(x.p)})${+x.p.ordUnit>0?' · 주문 최소 '+x.p.ordUnit+un(x.p):''}`).join('\n'):'없음')}
+  else{const l=[];all.forEach(x=>x.ls.forEach(t=>{const n=days(t.exp);if(n<=(+x.p.warn||90))l.push([n,`- ${x.p.name} ${t.exp} (${dlab(n)}) ${t.qty}${un(x.p)}${locOf(x.p)?' / '+locOf(x.p):''}${stoOf(x.p)?' / 보관: '+stoOf(x.p):''}`])}));l.sort((a,b)=>a[0]-b[0]);txt=`[유통기한 임박 약품 ${ymd(today())}]\n`+(l.length?l.map(x=>x[1]).join('\n'):'없음')}
   try{await navigator.clipboard.writeText(txt);say('복사했습니다. 카톡에 붙여넣으세요.')}catch{say('복사가 막혔습니다.')}
 });
 
 
 /* ---------- 주문서(사진) 만들기 ---------- */
 let OR=[],oBlob=null,oText='',oUrl='',oRowsMade=[],oMarked=[];
-const ordDefQty=x=>{const u=Math.max(1,+x.p.ordUnit||1),mx=+x.p.max||0;if(mx>0)return Math.max(u,mx-x.tot);return u};
-function oSub(r){return r.lvl?`잔량 ${r.pct==null?'?':r.pct}%`:`현재 ${r.tot}${r.unit} · 기준 ${r.min}${r.unit}${r.max>0?' · 최대 '+r.max+r.unit:''}`}
+const ordDefQty=x=>{const k=countsIn(x.p)?kitPer(x.p):1,u=Math.max(1,+x.p.ordUnit||1),mx=+x.p.max||0;if(mx>0)return Math.max(u,Math.ceil((mx-x.tot)/k));return u};   // 낱알 약은 통 수로 주문해요(예전엔 1알로 적혔어요)
+function oSub(r){return r.lvl?`잔량 ${r.pct==null?'?':r.pct}%`:`현재 ${r.cur} · 기준 ${r.min}${r.bu}${r.max>0?' · 최대 '+r.max+r.bu:''}${r.k>1?` · 1${r.unit} ${r.k}${r.bu}`:''}`}
 function oDraw(){
   $('oRows').innerHTML=OR.length?OR.map((r,i)=>`<div class="ck" style="align-items:center"><label style="display:flex;gap:8px;align-items:center;flex:1;margin:0;min-width:0"><input type="checkbox" data-oi="${i}" ${r.on?'checked':''} style="width:auto;min-height:0"><span style="overflow-wrap:anywhere"><b>${esc(r.name)}</b><br><small style="color:var(--mut)">${esc(oSub(r))}</small></span></label><div class="st"><button type="button" data-od="${i}" data-v="-1" aria-label="줄이기">−</button><b>${r.q}${esc(r.unit)}</b><button type="button" data-od="${i}" data-v="1" aria-label="늘리기">+</button></div></div>`).join(''):'<p class="sub">주문이 필요한 약이 없어요.</p>'}
 function openOrder(){
-  OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:un(x.p),q:ordDefQty(x),on:true,tot:x.tot,min:+x.p.min||0,max:+x.p.max||0,lvl:!!x.p.lvl,pct:x.p.pct}));
+  OR=Object.keys(P).map(k=>({k,x:stat(k)})).filter(o=>o.x.need&&!!o.x.p.kit===(tab==='kit')).sort((a,b)=>String(a.x.p.name||'').localeCompare(String(b.x.p.name||''))).map(({k,x})=>({pid:k,name:x.p.name,unit:countsIn(x.p)&&kitPer(x.p)>1?packU(x.p):un(x.p),bu:un(x.p),k:countsIn(x.p)?kitPer(x.p):1,cur:qTxt(x.p,x.tot),q:ordDefQty(x),on:true,tot:x.tot,min:+x.p.min||0,max:+x.p.max||0,lvl:!!x.p.lvl,pct:x.p.pct}));
   oBlob=null;oMarked=[];$('oStat').hidden=true;$('oOut').hidden=true;$('oMake').hidden=false;oDraw();$('oSheet').classList.add('on')}
 function oCanvas(rows){
   const W=900,H0=190,RH=76,F='"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif',dt=new Date();
@@ -1294,7 +1876,7 @@ $('oRows').addEventListener('click',e=>{const d=e.target.closest('[data-od]');if
 $('oRows').addEventListener('change',e=>{const c=e.target.closest('[data-oi]');if(c)OR[+c.dataset.oi].on=c.checked});
 $('oMake').addEventListener('click',()=>{
   const rows=OR.filter(r=>r.on);if(!rows.length){say('주문할 약을 하나 이상 체크하세요');return}
-  const cv=oCanvas(rows);oRowsMade=rows.map(r=>({pid:r.pid,q:r.q}));oMarked=[];$('oStat').hidden=true;oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
+  const cv=oCanvas(rows);oRowsMade=rows.map(r=>({pid:r.pid,q:r.q*r.k}));oMarked=[];$('oStat').hidden=true;oText=`[송파바로동물병원 약품 주문 요청 ${ymd(new Date())}]\n`+rows.map(r=>`- ${r.name} ${r.q}${r.unit}`).join('\n');
   cv.toBlob(b=>{if(!b){say('사진을 만들지 못했어요. 약을 줄여서 다시 해 보세요');return}oBlob=b;if(oUrl)URL.revokeObjectURL(oUrl);oUrl=URL.createObjectURL(b);$('oImg').src=oUrl;$('oOut').hidden=false;$('oMake').hidden=true;$('oOut').scrollIntoView({block:'nearest'});
     },'image/png')});
 $('oSave').addEventListener('click',()=>{if(!oBlob)return;oMarkNow();const a=document.createElement('a');a.href=$('oImg').src;a.download='주문서_'+ymd(new Date())+'.png';document.body.appendChild(a);a.click();a.remove()});
@@ -1328,32 +1910,67 @@ $('aiPhoto').addEventListener('change',async e=>{
   }catch(err){out.textContent=err?.code==='not_granted'?'사진 읽기가 허용되지 않았어요.':err?.code==='rate_limited'?'잠시 후 다시 시도하세요.':'사진을 읽지 못했어요. 다시 찍어 주세요.'}
 });
 
-/* ---------- 사진 스캔 ---------- */
-let zx=null;
-function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;no()};document.head.appendChild(s)}))}
-const ZW='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist';
+/* ---------- 사진·카메라 스캔 ---------- */
+/* 읽기 프로그램(zxing-wasm 3.1.9)은 이 저장소의 lib 폴더에 넣어 뒀어요. 바깥 사이트가 막히거나 바뀌어도 그대로 돌아요 */
 let zw=null;
-function loadZW(){return zw||(zw=new Promise((ok,no)=>{const s=document.createElement('script');s.src=ZW+'/iife/reader/index.js';s.onload=()=>{try{window.ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?ZW+'/reader/'+p:pre+p},fireImmediately:true})}catch{}ok(window.ZXingWASM)};s.onerror=()=>{zw=null;no(new Error('zw'))};document.head.appendChild(s)}))}
+function loadZW(){return zw||(zw=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/zxing-reader.js';s.onload=()=>{try{window.ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('lib/zxing_reader.wasm',location.href).href:pre+p},fireImmediately:true})}catch{}ok(window.ZXingWASM)};s.onerror=()=>{zw=null;no(new Error('zw'))};document.head.appendChild(s)}))}
+const ZFM=['DataMatrix','EANUPC','Code128','ITF14','DataBar','QRCode'];
+/* 기기에 들어 있는 인식기(안드로이드 크롬 등)가 2D(데이터매트릭스)까지 읽을 때만 써요 */
+let BDT;async function nativeDet(){if(BDT!==undefined)return BDT;BDT=null;try{if('BarcodeDetector' in window){const f=await BarcodeDetector.getSupportedFormats();if(f.includes('data_matrix'))BDT=new BarcodeDetector({formats:['data_matrix','ean_13','ean_8','code_128','qr_code','upc_a','itf'].filter(x=>f.includes(x))})}}catch{}return BDT}
+async function readAll(cv,hard){const out=[];const d=await nativeDet();
+  if(d)try{(await d.detect(cv)).forEach(r=>out.push(r.rawValue))}catch{}
+  if(!d||(hard&&!out.some(t=>codeScore(t)>=4)))try{const W=await loadZW(),g=cv.getContext('2d',{willReadFrequently:true});(await W.readBarcodes(g.getImageData(0,0,cv.width,cv.height),{formats:ZFM,tryHarder:true,tryRotate:true,tryInvert:!!hard,tryDownscale:true,maxNumberOfSymbols:6,textMode:'Plain'})).forEach(r=>{if(r.text)out.push(r.text)})}catch(e){if(!out.length&&e&&e.message==='zw')throw e}
+  return out}
+/* 한 화면에 줄 바코드와 2D가 같이 있으면 정보가 많은 쪽(기한·제조번호·일련번호)을 골라요 */
+function codeScore(t){const c=readCode(t);if(!c)return -9;if(c.bad)return -5;return (c.exp?4:0)+(c.serial?3:0)+(c.lot?2:0)+(c.chk?1:c.chk===false?-3:0)}
+const bestOf=l=>l.slice().sort((a,b)=>codeScore(b)-codeScore(a))[0];
+function drawTo(src,w,h,sx,sy,sw,sh,max){const k=Math.min(1,max/Math.max(sw,sh)),cv=document.createElement('canvas');cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cv.getContext('2d',{willReadFrequently:true}).drawImage(src,sx,sy,sw,sh,0,0,cv.width,cv.height);return cv}
+/* 사진: 줄여서 먼저 보고, 2D를 못 찾았으면 원래 크기로 한 번 더(작은 2D는 줄이면 뭉개져요) */
 async function decodeImg(file){
-  const img=await createImageBitmap(file);
-  const sc=Math.min(1,1600/Math.max(img.width,img.height));
-  const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
-  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['data_matrix','ean_13','ean_8','code_128','qr_code','upc_a']}).detect(cv);const dm=r.find(x=>x.format==='data_matrix')||r[0];if(dm)return dm.rawValue}catch{}}
-  try{const W=await loadZW();const id=cv.getContext('2d').getImageData(0,0,cv.width,cv.height);
-    const r=await W.readBarcodes(id,{formats:['DataMatrix','EAN13','EAN8','Code128','QRCode','UPCA'],tryHarder:true,tryRotate:true,tryInvert:true,tryDownscale:true,maxNumberOfSymbols:1,textMode:'HRI'});
-    if(r&&r[0]&&r[0].text)return r[0].text}catch{}
-  const Z=await loadZX();
-  const h=new Map();h.set(Z.DecodeHintType.TRY_HARDER,true);
-  h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.DATA_MATRIX,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.QR_CODE]);
-  const rd=new Z.MultiFormatReader();rd.setHints(h);
-  return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText();
-}
+  const img=await createImageBitmap(file),w=img.width,h=img.height;
+  let l=await readAll(drawTo(img,w,h,0,0,w,h,1600),true);
+  if(Math.max(w,h)>1800&&!l.some(t=>codeScore(t)>=4)){l=l.concat(await readAll(drawTo(img,w,h,0,0,w,h,4096),true));
+    if(!l.some(t=>codeScore(t)>=4))l=l.concat(await readAll(drawTo(img,w,h,w*.2,h*.2,w*.6,h*.6,3000),true))}
+  if(!l.length)throw new Error('none');return bestOf(l)}
 $('photoBtn').addEventListener('click',()=>$('photo').click());
 $('photo').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;say('바코드 읽는 중…');
-  try{const t=await decodeImg(f);say('');handleRaw(t)}catch{say('바코드를 찾지 못했습니다. 바코드만 크게, 흔들리지 않게 다시 찍어 주세요.')}
+  try{const t=await decodeImg(f);say('');handleRaw(t)}catch(x){say(x&&x.message==='zw'?'바코드 읽기 프로그램을 받지 못했어요. 인터넷 연결을 확인하세요.':'바코드를 찾지 못했습니다. 바코드만 크게, 흔들리지 않게 다시 찍어 주세요.')}
 });
+/* 카메라로 이어 찍기: 한 번 켜 두고 상자를 하나씩 비추면 차례로 처리해요 */
+let CAM=null;
+const camTip=t=>{$('camT').textContent=t};
+function okFx(){try{navigator.vibrate&&navigator.vibrate(60)}catch{}try{const A=new(window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain();o.frequency.value=1250;g.gain.value=.12;o.connect(g);g.connect(A.destination);o.start();setTimeout(()=>{try{o.stop();A.close()}catch{}},90)}catch{}}
+async function camOn(){if(CAM)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('이 화면에서는 카메라를 바로 쓸 수 없어요(카톡 안에서 열었다면 크롬·사파리로 열어 주세요). [🖼 사진]을 눌러 주세요.');return}
+  $('camBox').hidden=false;$('camAg').hidden=true;camTip('카메라를 켜는 중…');$('camBtn').textContent='📷 끄기';const C=CAM={seen:{},one:null,t0:Date.now(),last:null};
+  try{C.st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){camOff();say(e&&e.name==='NotAllowedError'?'카메라가 허용되지 않았어요. 브라우저 설정에서 이 사이트의 카메라를 허용하거나 [🖼 사진]을 눌러 주세요.':'카메라를 켤 수 없어요. [🖼 사진]을 눌러 주세요.');return}
+  if(CAM!==C){C.st.getTracks().forEach(t=>t.stop());return}
+  const v=$('camV');v.srcObject=C.st;try{await v.play()}catch{}
+  const tr=C.st.getVideoTracks()[0];try{await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch{}
+  try{$('camL').hidden=!(tr.getCapabilities&&tr.getCapabilities().torch)}catch{$('camL').hidden=true}
+  camTip('상자의 바코드를 비춰 주세요 (점무늬 2D가 있으면 그쪽을)');camLoop(C)}
+function camOff(){const C=CAM;CAM=null;if(C&&C.st)C.st.getTracks().forEach(t=>t.stop());$('camV').srcObject=null;$('camBox').hidden=true;$('camBtn').textContent='📷 카메라'}
+async function camLoop(C){const v=$('camV'),zz=ms=>new Promise(r=>setTimeout(r,ms));
+  while(CAM===C){
+    if(document.hidden){camOff();return}
+    if(busyUI()||!v.videoWidth){C.t0=Date.now();await zz(250);continue}
+    if(Date.now()-C.t0>120000){camOff();say('2분 동안 찍은 게 없어서 카메라를 껐어요');return}
+    const w=v.videoWidth,h=v.videoHeight,cw=Math.min(w,h*1.5)*.9,ch=Math.min(h,w)*.8;let l=[];
+    try{l=await readAll(drawTo(v,w,h,(w-cw)/2,(h-ch)/2,cw,ch,1600),false)}catch(e){camOff();say('바코드 읽기 프로그램을 받지 못했어요. 인터넷 연결을 확인하거나 [🖼 사진]을 눌러 주세요.');return}
+    if(CAM!==C)return;if(l.length)camHit(C,l);await zz(l.length?160:60)}}
+function camHit(C,l){const now=Date.now(),t=bestOf(l),s=codeScore(t),k=readCode(t);if(!k)return;
+  if(k.bad==='qr'){camTip('설명서 QR은 건너뛰었어요 · 줄 바코드나 점무늬 2D를 비춰 주세요');return}
+  const key=k.raw;if(C.seen[key]&&now-C.seen[key]<2500){C.seen[key]=now;return}   // 아직 같은 상자를 비추고 있음
+  if(s<4){if(!C.one||C.one.k!==key){C.one={k:key,t:now};camTip('줄 바코드를 읽었어요 · 점무늬 2D가 있는지 보는 중…');return}if(now-C.one.t<900)return}   // 기한이 든 2D가 옆에 있는지 잠깐 기다려요
+  C.one=null;C.seen[key]=now;C.t0=now;C.last=t;okFx();handleRaw(t);
+  $('camAg').hidden=!!k.serial||mode==='info';camTip(`읽었어요${k.exp?' · 기한 '+short(k.exp):''} · 다음 상자를 비춰 주세요`)}
+$('camBtn').addEventListener('click',()=>{if(CAM)camOff();else{window.scrollTo({top:0});camOn()}});
+$('camX').addEventListener('click',camOff);
+$('camL').addEventListener('click',()=>{const tr=CAM&&CAM.st.getVideoTracks()[0];if(!tr)return;CAM.lt=!CAM.lt;tr.applyConstraints({advanced:[{torch:CAM.lt}]}).catch(()=>{})});
+/* 일련번호가 없는 바코드는 다음 상자도 똑같이 보여서, 눌러서 한 상자 더 */
+$('camAg').addEventListener('click',()=>{if(!CAM||!CAM.last)return;lastScan={k:'',t:0};CAM.t0=Date.now();handleRaw(CAM.last)});
 
 setMode(mode);
 initDb();
