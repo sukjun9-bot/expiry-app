@@ -1,4 +1,4 @@
-"""📋 키트 재고조사: 한 화면에서 적기 · 자동/직접 나누기 · 정기 확인 · 빠진 칸 · 시트에서 가져오기 · 다른 기기와 맞추기"""
+"""📋 키트 재고조사: 한 화면에서 적기 · 자동/직접 나누기 · 정기 확인 · 빠진 칸 · 시트에서 가져오기 · 다른 기기와 맞추기 · QR 스티커"""
 from common import *
 DAY=864e5
 MD=lambda t:f"{time.localtime(t/1000).tm_mon}/{time.localtime(t/1000).tm_mday}"
@@ -71,6 +71,15 @@ fill('LDH',per=24,box=1,one=0,exp='2912',min=3);save();ck('  저장하면 연결
 # --- 새 상자 바코드 붙이기 ---
 d=kd(P={'m1':{'name':'파보','kit':True,'per':10,'unit':'개','min':0,'noOrd':True,'solo':True,'chkDays':14,'chk':now}},L={'m1l':{'pid':'m1','exp':'2029-12-31','lot':'','qty':3}});X='0'+gtin('869077700077')
 start('in',d);a.scan(f'01{X}1729123110PV1{GS}21SPV0000001',900);pg.click('#dpX') if on('dpS') else None;pg.click('#qCh [data-q=kit]');pg.click('#pLisC [data-lo=m1]');btn('#ask','맞아요');pg.fill('#askN','10');btn('#ask','확인');pg.wait_for_timeout(150);ck('직접 세는 키트의 새 상자: 키트를 고르면 바코드가 붙고 입고 창',on('iSheet') and '파보' in tx('iTitle') and pg.input_value('#iPer')=='10',tx('iTitle'));pg.click('#inf button[type=submit]');a.idle();ck('  +10, 새 약이 안 생김',qty('파보')==13 and X in C()['products']['m1']['codes'] and len(C()['products'])==6,C()['products']['m1'])
+# --- 바코드 없는 키트용 QR 스티커 ---
+QL=json.loads(subprocess.check_output(['node','-e','console.log(JSON.stringify(require(process.argv[1]).list()))',ROOT+'/tools/make_kit_qr.js']));K=[x for x in QL if x['n']]
+d=data();d['core']['products']={f'k{i}':{'name':'이름 바꾼 키트 %d'%i if x.get('k') else x['n']+(' 키트' if i%2 else ''),'kit':True,'per':10,'unit':'개','min':0,'noOrd':True,**({'lis':{x['k']:1}} if x.get('k') else {'solo':True,'chk':now})} for i,x in enumerate(K)};d['core']['lots']={f'l{i}':{'pid':f'k{i}','exp':'2029-12-31','lot':'','qty':5} for i in range(len(K))}
+start('in',d);r=a.js("L=>L.map(q=>(window.__t.findCode(q)||{}).pid)",[x['q'] for x in K]);ck('QR 스티커 59종: 이어 주지 않아도 앱이 맞는 키트를 찾음(이름을 바꿔도 검사 항목으로)',len(K)==59 and r==[f'k{i}' for i in range(59)] and len({x['q'] for x in QL})==len(QL),[(x['q'],y) for x,y in zip(K,r) if y is None][:5]);ck('  빈 스티커는 아무 키트도 아님',a.js("()=>window.__t.findCode('STICKER-01')") is None)
+a.scan('KIT-SELF-CPV');k=r[[x['q'] for x in K].index('KIT-SELF-CPV')];ck('  찍으면 그 키트의 입고 창',on('iSheet') and '파보' in tx('iTitle') and pg.input_value('#iPer')=='10',tx('iTitle'));pg.click('#iChips button');pg.fill('#iQty','2');pg.click('#inf button[type=submit]');a.idle();ck('  2박스 입고(5 → 25)',sum(l['qty'] for l in C()['lots'].values() if l['pid']==k)==25)
+a.scan('kit-self-cpv');ck('  이어서 또 찍어도 "같은 상자" 경고 없이 입고 창',on('iSheet') and not on('ask'));pg.click('#iSheet [data-close]')
+start('in',{'core':{},'logs':{}});a.scan('KIT-NX700-CRE-PS');ck('등록 안 된 키트의 스티커: 이름·검사 연결이 채워진 등록 창',on('pSheet') and pg.input_value('#pName')=='CREA 슬라이드' and pg.input_value('#pLis')=='NX700|CRE-PS' and pg.input_value('#pMin')=='31',pg.input_value('#pName'));pg.click('#pSheet [data-close]')
+a.scan('KIT-SELF-STT');ck('  직접 세는 키트면 정기 확인까지',pg.input_value('#pName')=='눈물량 검사' and pg.get_attribute('#pChk [data-v="1"]','aria-pressed')=='true');pg.click('#pSheet [data-close]');a.js("()=>window.__t.setMode('open')");a.scan('KIT-SELF-CPV');ck('  개봉으로 찍으면 등록 창 대신 안내',not on('pSheet') and '아직 등록 안 된 키트' in tx('msg'),tx('msg'))
+opn();ck('재고조사 화면에서 인쇄본을 열 수 있음',pg.get_attribute('.kqa','href')=='kit-qr.pdf' and os.path.getsize(ROOT+'/kit-qr.pdf')>30000)
 # --- 시트에서 가져오기 ---
 H='검사 키트\t"1박스\n개수"\t"안 뜯은\n박스"\t"열린 박스\n남은 개수"\t"현재\n개수"\t상태\t"차감\n방식"\t"주문\n기준"\t"가장 빠른\n기한"\t제조사·구매처\t단위\t장비\t"최소 주문\n(박스)"\t메모'
 SH='\n'.join(['키트 재고조사\t① 진한 노란 칸을 채워요.\t\t\t\t\t\t\t혈액가스 개봉일\t'+MD(now-5*DAY),'입력 3/32\t②\t\t\t\t\t\t\t개봉 후 유효일\t21일','주문 필요 0\t③\t\t\t\t\t\t\t폐기할 날\t',H,

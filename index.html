@@ -156,7 +156,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .kt{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:18px;font-weight:900;white-space:nowrap}.kt.z{color:var(--mut);font-weight:500;font-size:15px}
 .ke{grid-column:1/-1;margin:2px 0 0;color:var(--red);font-size:14px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.ke button{min-height:36px;font-size:13px;padding:0 12px;color:var(--ink)}
 .kfo{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 14px;z-index:2}.kfo .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between}.kfo .pri{min-width:150px;min-height:50px;font-size:17px;font-weight:700}
-.kcm{border:0;background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}.kcm textarea{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:inherit;font:inherit;font-size:16px}
+.kcm{border:0;background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}.kcm button,.kqa{min-height:44px;margin:0 6px 6px 0}.kqa{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;color:inherit;text-decoration:none;font-weight:500}.kcm textarea{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:inherit;font:inherit;font-size:16px}
 @media(min-width:760px){.kr{grid-template-columns:minmax(0,1.9fr) repeat(5,minmax(0,1fr)) 96px}.kn{grid-column:auto;display:block;align-self:center}.kn small{display:block}.kr.pk{grid-template-columns:minmax(0,1.9fr) repeat(6,minmax(0,1fr)) 96px}}
 </style>
 <div id="kcBox" role="dialog" aria-modal="true" aria-labelledby="kcTt" hidden>
@@ -940,7 +940,14 @@ const countsIn=p=>!!(p&&(p.kit||p.pill));   // 낱알·낱개로 세는 약
 function findCode(g){if(!g)return null;const k=cKey(g);
   for(const pid in P)if(P[pid].gtin===g||codeInf(P[pid],g))return {pid,how:'code'};
   const t=to13(g);if(t)for(const pid in P)if(codeKeys(P[pid]).some(c=>/^\d{14}$/.test(c)&&to13(c)===t))return {pid,how:/^[1-8]/.test(g)?'case':'code'};   // 앞자리만 다르면 묶음 상자
-  return null}
+  const q=kqPid(g);return q?{pid:q,how:'code'}:null}
+/* 바코드가 없는 키트용 QR 스티커(kit-qr.pdf, tools/make_kit_qr.js 로 만들어요). 글자는 KIT-… 하나뿐이고, 이어 주지 않아도 바로 알아봐요.
+   검사 항목이 있는 키트는 항목으로(KIT-NX700-BUN-PS), 직접 세는 키트는 KITM 의 세 번째 칸으로(KIT-SELF-CPV) 찾아요. 이미 붙인 스티커가 안 읽히게 되니 이 규칙과 KITM 의 글자는 바꾸지 마세요 */
+const isKQ=g=>/^KIT-/i.test(g||''),kqOf=k=>'KIT-'+String(k).toUpperCase().replace(/[^A-Z0-9]+/g,'-'),kqMan=g=>KITM.find(r=>'KIT-SELF-'+r[2]===String(g).toUpperCase());
+function kqPid(g){if(!isKQ(g))return null;const q=g.toUpperCase(),ks=Object.keys(P).filter(id=>P[id].kit),a=ks.find(id=>lisOf(P[id]).some(k=>kqOf(k)===q));if(a)return a;const m=kqMan(q);return m&&ks.find(id=>kcNm(P[id].name)===kcNm(m[0]))||null}
+const kitPre=k=>({name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0,...(LISP[k]||{})});
+/* 아직 등록 안 한 키트의 스티커: 이름·연결을 채운 등록 창에 쓸 값 */
+function kqNew(g){if(!isKQ(g))return null;const q=g.toUpperCase(),k=[...Object.keys(LISN),...unkList()].find(x=>kqOf(x)===q);if(k)return kitPre(k);const m=kqMan(q);return m?{name:m[0],alias:m[1],kit:true,unit:'개',solo:true,chkDays:7,min:0}:null}
 const findP=g=>{const x=findCode(g);return x?x.pid:undefined};
 /* 이 바코드를 한 번 찍으면 몇 개(알)가 들어오나 */
 const unitsOf=(p,g)=>{const c=codeInf(p,g)||{},n=Math.max(1,Math.floor(+c.n)||1);return countsIn(p)?n*Math.max(1,Math.floor(+c.per)||kitPer(p)):n};
@@ -1569,9 +1576,9 @@ $('kf').addEventListener('submit',e=>{e.preventDefault();const key=kk(kKey);let 
    구글 시트처럼 한 화면에서 모든 키트의 개수를 적어요. 검사 결과가 오면 저절로 빠지는 키트(lis 연결)와 직접 세는 키트를 나눠 보여 줘요.
    직접 세는 키트는 저장할 때 정기 확인(solo)으로 넣어서, 정한 날마다 [재고 확인] 탭에 떠요.
    적은 숫자(kcD)는 [저장]을 누를 때까지 이 기기에만 하루 동안 있어요. 개수는 setCount 로 맞춰서 기록·취소에도 남아요 */
-const KITM=[['SAA (V200)','V200'],['요검사','fluidlab'],['응고검사','PT·aPTT'],['혈액형',''],['혈당 곡선','혈당측정기 스트립'],['파보','CPV Ag'],['코로나','CCV Ag'],['파보·코로나 콤보','CPV/CCV'],['디스템퍼','CDV Ag'],['심장사상충','HW Ag'],['4Dx','심장사상충·라임·에를리키아·아나플라즈마'],['지아디아','Giardia Ag'],['인플루엔자','CIV Ag'],['FeLV/FIV',''],['범백','FPV Ag'],['FCoV','항체(Ab)'],['고양이 심장사상충','FHW Ag'],['요스틱','스트립'],['분변 키트',''],['눈물량 검사','쉬르머 스트립 · 한 번에 2개(양쪽 눈)'],['형광 염색','플루오레세인 스트립'],['안압','소모품'],['피부·귀 도말·FNA','슬라이드·염색액'],['TSH','AU10V'],['UA','NX700'],['LDH','NX700'],['Mg','NX700'],['TCO2','NX700']];
+const KITM=[['SAA (V200)','V200','SAA'],['요검사','fluidlab','URINE'],['응고검사','PT·aPTT','COAG'],['혈액형','','BTYPE'],['혈당 곡선','혈당측정기 스트립','GLUCOSE'],['파보','CPV Ag','CPV'],['코로나','CCV Ag','CCV'],['파보·코로나 콤보','CPV/CCV','CPV-CCV'],['디스템퍼','CDV Ag','CDV'],['심장사상충','HW Ag','HW'],['4Dx','심장사상충·라임·에를리키아·아나플라즈마','4DX'],['지아디아','Giardia Ag','GIARDIA'],['인플루엔자','CIV Ag','CIV'],['FeLV/FIV','','FELV-FIV'],['범백','FPV Ag','FPV'],['FCoV','항체(Ab)','FCOV'],['고양이 심장사상충','FHW Ag','FHW'],['요스틱','스트립','USTICK'],['분변 키트','','FECAL'],['눈물량 검사','쉬르머 스트립 · 한 번에 2개(양쪽 눈)','STT'],['형광 염색','플루오레세인 스트립','FLUO'],['안압','소모품','IOP'],['피부·귀 도말·FNA','슬라이드·염색액','SMEAR'],['TSH','AU10V','TSH'],['UA','NX700','UA'],['LDH','NX700','LDH'],['Mg','NX700','MG'],['TCO2','NX700','TCO2']];   // 이름 · 설명 · QR 스티커 글자(바꾸지 마세요)
 const KCH={NX700:'슬라이드 장수로 세요',ISMART:'연 팩은 21일 뒤 폐기해요. 연 날짜를 적으면 그날부터 세요',BC2800:'1박스 개수 칸에는 시약 한 통으로 검사할 수 있는 횟수를 적어요',AU10V:'낱개로 세요',ANIKO:'키트 개수로 세요'};
-const KCK='exp-kc-'+ROOM,kcNm=t=>nz(t).replace(/[·ㆍ・‧•∙]/g,'').replace(/(키트|슬라이드)$/,''),kcNum=v=>{const t=String(v??'').replace(/[^\d.]/g,'');return t===''||t==='.'?null:Math.floor(+t)||0};
+const KCK='exp-kc-'+ROOM,kcNm=t=>nz(t).replace(/[·ㆍ・‧•∙]/g,'').replace(/(키트|슬라이드)+$/,''),kcNum=v=>{const t=String(v??'').replace(/[^\d.]/g,'');return t===''||t==='.'?null:Math.floor(+t)||0};
 let KC=[],kcD={},kcTry=new Set(),kcDay=7,kcPst=false,kcSig='',kcMsg='',kcReg=false;   // kcReg: 등록된 것만 보기
 const kcKeep=()=>{const d={};for(const k in kcD)if(Object.values(kcD[k]).some(v=>v!==''))d[k]=kcD[k];lss(KCK,Object.keys(d).length?JSON.stringify({t:Date.now(),d}):'')};
 /* 줄 목록: 이미 등록된 키트 + LIS 항목 중 아직 없는 것 + 직접 세는 키트 목록 + 손으로 추가한 이름 */
@@ -1604,7 +1611,7 @@ function kcFoot(){const n=KC.filter(r=>kcV(r).on).length,t=today().getTime(),K=O
 const kcSg=()=>Object.keys(P).filter(k=>P[k].kit).sort().join()+'|'+unkList().join()+'|'+kcDay;
 function kcDraw(){kcSig=kcSg();kcRows();const nR=KC.filter(r=>r.id).length;if(!nR)kcReg=false;const at=r=>KC.indexOf(r),see=r=>!kcReg||r.id||kcV(r).on,A=KC.filter(r=>r.auto&&see(r)),M=KC.filter(r=>!r.auto&&see(r)),ds=[...new Set(A.map(r=>r.dev))];
   $('kcB').innerHTML=`<p class="note" style="margin:12px 0 8px;font-size:14px"><b>안 뜯은 박스 수</b>와 <b>열린 박스에 남은 개수</b>를 적어요. 없으면 0, 병원에 없는 키트는 비워 두세요. 기한이 지난 것은 빼고 세고, 기한이 여러 가지면 가장 빠른 것을 적어요.<br>회색 숫자는 지금 앱에 적힌 개수예요. 안 고친 칸은 그대로 둬요.</p>`
-    +`<div class="kcm">${kcPst?`<b>구글 시트에 적은 것 가져오기</b><br>시트의 '재고조사' 탭에서 전체 선택(Ctrl+A) → 복사(Ctrl+C) 한 다음, 아래 칸을 누르고 붙여넣기(Ctrl+V) 하세요.<textarea id="kcT" aria-label="시트 붙여넣기" placeholder="여기에 붙여넣기"></textarea>`:`<button type="button" data-kcp="1">📄 구글 시트에 적은 것 가져오기</button>`}${kcMsg?`<div style="margin-top:8px;font-weight:700">${esc(kcMsg)}</div>`:''}</div>`
+    +`<div class="kcm">${kcPst?`<b>구글 시트에 적은 것 가져오기</b><br>시트의 '재고조사' 탭에서 전체 선택(Ctrl+A) → 복사(Ctrl+C) 한 다음, 아래 칸을 누르고 붙여넣기(Ctrl+V) 하세요.<textarea id="kcT" aria-label="시트 붙여넣기" placeholder="여기에 붙여넣기"></textarea>`:`<button type="button" data-kcp="1">📄 구글 시트에 적은 것 가져오기</button> <a class="kqa" href="kit-qr.pdf" target="_blank" rel="noopener">🖨 바코드 없는 키트용 QR 스티커</a>`}${kcMsg?`<div style="margin-top:8px;font-weight:700">${esc(kcMsg)}</div>`:''}</div>`
     +(nR?`<div class="lchips">${[['',`전체 ${KC.length}종`],['1',`등록된 것만 ${nR}종`]].map(([v,t])=>`<button type="button" data-kcr="${v}" aria-pressed="${!!v===kcReg}">${t}</button>`).join('')}</div>`:'')
     +`<h3 class="rg">🔄 저절로 빠지는 키트 <small>${A.length}종</small></h3><p class="note" style="margin:2px 0 0">검사 결과가 들어오면 서버 PC가 빼요(서버 PC에서 켠 뒤부터). 지금 개수를 한 번 맞춰 두면 돼요.</p>`
     +ds.map(d=>`<h4 style="margin:18px 0 0;font-size:15px">${esc(DEVN[d]||d)} <small style="font-weight:400;color:var(--mut)">${esc(KCH[d]||'')}</small></h4>`+A.filter(r=>r.dev===d).map(r=>kcRow(r,at(r))).join('')).join('')
@@ -1767,7 +1774,8 @@ function learn(pid,code){const p=P[pid],c=codeInf(p,code.gtin);if(!p||!/^880/.te
 const CNTS=[10,28,30,50,60,100,300,500];
 /* 처음 보는 바코드: 이미 있는 약과 같은 약인지 먼저 확인하고(포장만 다르면 바코드만 추가), 아니면 새로 등록 */
 let NCT=0;
-async function newCode(code,act){const tk=++NCT;say('약 이름을 찾는 중…');
+async function newCode(code,act){const pre=kqNew(code.gtin);if(pre){if(act==='in'){say(`${pre.name}: 아직 등록 안 된 키트예요. 개수와 기한을 적으면 돼요.`);openP(null,null,{preset:pre})}else{alarmFx(1);say(`${pre.name}: 아직 등록 안 된 키트예요. [입고]로 바꾸고 찍으면 등록할 수 있어요.`)}return}
+  const tk=++NCT;say('약 이름을 찾는 중…');
   const inf=await Promise.race([lookup(code.gtin),new Promise(r=>setTimeout(()=>r(null),2500))]);
   if(tk!==NCT||busyUI())return;say('');const ks=kinOf(code.gtin,inf);
   if(act==='info'){infoNew(code,inf,ks);return}
@@ -1904,7 +1912,7 @@ function handleRaw(raw,force){
 function scanGo(c,force){const m=force||mode;
   if(addTo){const p=addTo;addTo=null;addScan(p,c);return}
   if(m==='info'){doInfo(c);return}
-  const k=m+'|'+scanKey(c),now=Date.now(),same=!c.serial&&lastScan.k===k&&now-lastScan.t<DUP_MS;lastScan={k,t:now};
+  const k=m+'|'+scanKey(c),now=Date.now(),same=!c.serial&&!(m==='in'&&/^(KIT|STICKER)-/i.test(c.gtin))&&lastScan.k===k&&now-lastScan.t<DUP_MS;lastScan={k,t:now};
   const act=m==='in'?doIn:doOpen;
   if(same){const pid=findP(c.gtin);alarmFx();
     ask('⚠ 방금 같은 바코드를 찍었어요',`${pid?P[pid].name:'이 제품'} — 같은 상자를 두 번 찍은 건 아닌가요? 이 바코드는 상자를 구분할 수 없어요.`,[[m==='in'?'다른 상자예요 (추가)':'다른 상자예요 (개봉 −1)','pri',()=>act(c)]]);return}
@@ -1925,7 +1933,7 @@ $('mapBox').addEventListener('click',e=>{const mc=e.target.closest('[data-mc]');
     ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
   const gt=e.target.closest('[data-goto]');if(gt){ckGo();return}if(e.target.closest('[data-kcgo]')){kcOpen();return}
   const cn=e.target.closest('[data-cnt]');if(cn){openCnt(cn.dataset.cnt);return}
-  const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:{name:`${lisLab(k)} ${/^NX700/.test(k)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[k]:1},min:0,...(LISP[k]||{})}});return}
+  const mkk=e.target.closest('[data-mkit]');if(mkk){const k=mkk.dataset.mkit;openP(null,null,{preset:kitPre(k)});return}
   const k=e.target.closest('[data-ck]');if(k){chkAct(k.dataset.pid,k.dataset.ck,+k.dataset.v);return}
   const ei=e.target.closest('[data-eimp]');if(ei){const v=ei.dataset.eimp;if(v==='open')eyeImp=eyeMatch();else if(v==='go'){eyeApply();return}else eyeImp=null;render();return}
   const ey=e.target.closest('[data-ey]');if(ey){eyeAct(ey.dataset.pid,ey.dataset.ey);return}
@@ -2029,7 +2037,7 @@ function rpKit(){const R=kitRows(),live=useLive(),ds=[...new Set(R.map(o=>o.dev)
   const row=o=>{const v=perDay(o.u),ld=lastD(o),rec=(LISP[o.k]||{}).min||LISW[o.k];return `<tr><td>${o.p?`<button type="button" class="ln" data-rpid="${esc(o.id)}">${esc(o.p.name)}</button>${o.x.need?'<span class="tag t-ord">주문 필요</span>':o.x.ordd?'<span class="tag t-ordd">주문함</span>':''}`:`<b>${esc(lisLab(o.k))}</b>`}<small>${esc([v?`하루 ${v<.05?'0.1개 아래':Math.round(v*10)/10+'개'}`:'',o.p?(o.x.off?'주문 기준 없음':(+o.p.min||0)+'개 이하 주문'):rec?`주문 기준 추천 ${rec}개`:''].filter(Boolean).join(' · '))}</small></td><td class="r"><b>${o.ks.length?o.u.n:'-'}</b></td><td class="r">${o.p?`<b>${esc(o.x.tot)}개</b><small>${ld===null?'':ld>99?'99일 넘음':ld+'일분'}</small>`:`<button type="button" class="go" data-rk="${esc(o.k)}">등록</button>`}</td><td class="w r">${o.p?kitPer(o.p)+'개':'-'}</td><td class="w r">${o.x&&o.x.ls.find(l=>days(l.exp)>=0)?esc(short(o.x.ls.find(l=>days(l.exp)>=0).exp)):'-'}</td></tr>`};
   return `<div class="nst${live?' g':''}">${live?`최근 ${rpUse.d}일 동안 자동으로 빠진 개수 기준이에요`:'🧪 자동 차감은 아직 시험 중이에요. 쓴 개수는 12/6~23(18일) 검사 기록 기준이에요'}</div>`+ds.map((d,gi)=>{const g=R.filter(o=>o.dev===d);return `<h3 class="rg">${esc(DEVN[d]||'✋ 직접 세는 키트')} <small>${g.filter(o=>o.p).length}/${g.length} 등록</small></h3><table class="rt${gi?' nh':''}"><thead><tr><th>검사·키트</th><th class="r">쓴 개수</th><th class="r">남은 재고</th><th class="w r">한 박스</th><th class="w r">기한</th></tr></thead><tbody>${g.map(row).join('')}</tbody></table>`}).join('')}
 function rpRule(){const m=CATS.map(c=>[c,spotCats(c)]).filter(x=>x[1].length),T=(h,b)=>`<h3>${h}</h3>${b}`,U=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-  return `<div class="ru">`+T('1. 들어오면 모두 바코드로 입고',U(['약·안약·연고·검사 시약 모두 위쪽 <b>[입고]</b>를 누르고 상자 바코드를 찍어요.','네모난 점무늬(2D) 바코드가 있으면 그걸 찍어요. 기한·제조번호·일련번호가 저절로 들어가요. 줄 바코드만 있으면 기한을 달력에서 골라요.','처음 들어온 것은 이름·기한·한 통 수량이 채워져 나와요. 맞는지 보고 <b>약장 그림에서 둘 칸</b>을 누르면 끝나요. 다음부터는 찍기만 하면 돼요.','묶음(10병) 바코드는 처음 한 번 몇 개인지 적어요. 묶음을 찍었으면 안에 든 낱개는 또 찍지 않아요.','향정 약은 이 앱에 넣지 않아요.']))
+  return `<div class="ru">`+T('1. 들어오면 모두 바코드로 입고',U(['약·안약·연고·검사 시약 모두 위쪽 <b>[입고]</b>를 누르고 상자 바코드를 찍어요.','네모난 점무늬(2D) 바코드가 있으면 그걸 찍어요. 기한·제조번호·일련번호가 저절로 들어가요. 줄 바코드만 있으면 기한을 달력에서 골라요.','처음 들어온 것은 이름·기한·한 통 수량이 채워져 나와요. 맞는지 보고 <b>약장 그림에서 둘 칸</b>을 누르면 끝나요. 다음부터는 찍기만 하면 돼요.','바코드가 없는 키트는 자리에 붙인 <b>QR 스티커</b>를 찍고 기한만 골라요(키트 재고조사 화면에서 인쇄).','묶음(10병) 바코드는 처음 한 번 몇 개인지 적어요. 묶음을 찍었으면 안에 든 낱개는 또 찍지 않아요.','향정 약은 이 앱에 넣지 않아요.']))
   +T('2. 종류마다 세는 법','<table class="rt"><thead><tr><th>종류</th><th>세는 단위</th><th>쓸 때</th><th>맞출 때</th></tr></thead><tbody>'+[['보통 약','안 뜯은 상자·병','새 상자를 열 때 <b>[개봉]</b> 찍기','<b>재고 확인 필요</b>가 뜰 때만'],['낱알 약','알 (열린 통까지)','처방이 나가면 자동 <small>준비 중</small>','<b>재고 확인 필요</b>가 뜰 때만'],['안약·안연고','병·개','찍지 않아요','안약관리에서 −/+'],['덜어 쓰는 큰 통','통 + 남은 %','찍지 않아요','재고 확인 탭에서 %'],['검사 시약','개·장 (열린 박스까지)','검사 결과가 오면 자동 <small>시험 중</small>','키트 탭의 <b>📋 키트 재고조사</b>, 또는 키트를 눌러 개수 맞추기'],['직접 세는 키트 <small>파보·4Dx·요스틱 등</small>','개 (열린 박스까지)','찍지 않아요','정한 날마다 <b>재고 확인</b> 탭에 떠요']].map(r=>`<tr>${r.map((x,i)=>`<td>${i?x:'<b>'+x+'</b>'}</td>`).join('')}</tr>`).join('')+'</tbody></table>')
   +T('3. 같은 약인지 정하기',U(['이름이 같아도 <b>함량이 다르면 다른 약</b>이에요.','30정·100정처럼 <b>포장만 다르면 같은 약</b>이에요. 바코드만 추가하고 재고는 하나로 모아요.','일련번호로 같은 상자를 두 번 입고·개봉하는 걸 막아요. 일련번호가 없는 줄 바코드는 상자를 구분할 수 없어서 한 번 물어봐요.']))
   +T('4. 분류와 자리',U(['이름을 보고 저절로 분류해요. 틀리면 약 정보의 분류에서 고르면 그게 우선이에요.','새로 들어온 약이 분류되지 않으면 약 분류표 맨 위 <b>미분류</b>에 모여요.','같은 분류는 같은 칸에 모아요. 등록할 때 그 분류가 모인 칸을 추천해요.','어느 목록에서든 <b>약 이름을 누르면</b> 그 자리에서 펼쳐져 약장 위치가 보여요. 개수·자리·주문 기준을 거기서 바로 고쳐요. 자리는 [자리 바꾸기], 개수는 [저장]을 눌러야 바뀌어요.']))+(m.length?'<table class="rt"><thead><tr><th>분류</th><th>주로 있는 칸</th></tr></thead><tbody>'+m.map(([c,l])=>`<tr><td>${esc(c)}</td><td>${esc(SPOT[l[0][0]].l)} <small style="display:inline">(${l[0][1]}종${l.length>1?`, 다른 칸 ${l.slice(1).reduce((a,x)=>a+x[1],0)}종`:''})</small></td></tr>`).join('')+'</tbody></table>':'')
@@ -2040,7 +2048,7 @@ const rpData=()=>rpTab==='kit'?{name:'검사 시약',head:KHEAD,rows:kitSheet()}
 $('rpBtn').onclick=()=>rpOpen();$('rpX').onclick=()=>{$('rpBox').hidden=true};
 $('rpBox').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.rp){rpTab=d.rp;$('rpBox').scrollTop=0;if(rpTab==='kit')fetchUse();rpDraw()}else if('rf' in d){rpF=d.rf;rpDraw()}else if(d.rpid)openP(d.rpid,null);
-  else if(d.rk)openP(null,null,{preset:{name:`${lisLab(d.rk)} ${/^NX700/.test(d.rk)?'슬라이드':'키트'}`,kit:true,unit:'개',lis:{[d.rk]:1},min:0,...(LISP[d.rk]||{})}});
+  else if(d.rk)openP(null,null,{preset:kitPre(d.rk)});
   else if(d.rx==='set')shPanel(true);else if(d.rx==='send')shPanel(false);
   else if(d.rx==='csv'){const t=rpData(),q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',u=URL.createObjectURL(new Blob(['\ufeff'+[t.head,...t.rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=`${t.name.replace(/ /g,'')}_${ymd(today())}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast(`${t.name} ${t.rows.length}줄을 엑셀 파일로 저장했어요`)}
   else if(d.rx==='copy'){const t=rpData();try{await navigator.clipboard.writeText([t.head,...t.rows].map(r=>r.map(x=>String(x??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n'));toast('복사했어요. 구글 시트나 엑셀의 빈 칸에 붙여 넣으세요')}catch{toast('복사가 막혔어요. 엑셀 파일로 저장해 주세요')}}});
