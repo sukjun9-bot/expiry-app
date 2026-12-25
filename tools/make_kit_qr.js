@@ -3,7 +3,7 @@
    이름과 번호는 index.html 의 LISN(검사 항목)·MKS(CBC 용액)·KITM(직접 세는 키트)에서 그대로 읽어요. 키트가 늘면 다시 돌리면 돼요.
 
    쓰는 법: npm i qrcode @fontsource/noto-sans-kr  (저장소 밖 아무 폴더에서) → NODE_PATH=그폴더/node_modules node tools/make_kit_qr.js
-   몇 장만 뽑기: 뒤에 파일 이름과 스티커 글자를 적어요. 두 벌씩 나와요(보관 자리용·기계 옆용). 예: node tools/make_kit_qr.js CBC.pdf KIT-BC2800
+   몇 장만 뽑기: 뒤에 파일 이름과 스티커 글자를 적어요. 두 벌씩 나와요(기계 옆용·보관 자리용). 예: node tools/make_kit_qr.js CBC.pdf KIT-BC2800
    크기: A4 한 장에 21칸(63.5 × 38.1 mm). 같은 크기 라벨지나 일반 종이에 '실제 크기(100%)'로 인쇄해요.
    마지막의 빈 스티커(STICKER-01…)는 목록에 없는 키트나 약에 써요. 처음 찍을 때 한 번 어떤 것인지 골라 이어 줘요. */
 const fs = require('fs'), path = require('path');
@@ -15,7 +15,7 @@ const list = () => {
   const o = Object.keys(DEVN), a = Object.keys(LISN).map((k, i) => ({ q: kqOf(k), k, n: LISN[k], s: DEVN[k.split('|')[0]] || '', d: o.indexOf(k.split('|')[0]), i }));
   a.sort((x, y) => x.d - y.d || x.i - y.i);
   /* CBC 는 용액 셋을 따로 재니까 한 장 대신 세 장이에요. 예전에 뽑은 KIT-BC2800-RUN 도 앱이 계속 읽어요(찍으면 어느 용액인지 물어봐요) */
-  a.splice(a.findIndex(x => x.k === 'BC2800|run'), 1, ...MKS.map(([c, n, m]) => ({ q: 'KIT-BC2800-' + c, ms: c, n, s: m + ' · CBC 용액 (BC-2800)', e: '약장 앱에서 찍기<br>들어올 때 · 새 통 열 때' })));
+  a.splice(a.findIndex(x => x.k === 'BC2800|run'), 1, ...MKS.map(([c, n, m]) => ({ q: 'KIT-BC2800-' + c, ms: c, n, s: m + ' · CBC 용액', e: '<strong style="font-size:8pt">새 통 뜯을 때마다 찍기</strong><br>약장 앱 · 들어올 때도 찍어요' })));
   const m = KITM.map(([n, al, c]) => ({ q: 'KIT-SELF-' + c, n, s: '직접 세는 키트', s2: al })), all = [...a, ...m], per = 21;
   const spare = (per - all.length % per) % per + per;   // 남는 칸 + 한 장 더
   for (let i = 1; i <= spare; i++) all.push({ q: 'STICKER-' + String(i).padStart(2, '0'), n: '', s: '' });
@@ -34,7 +34,7 @@ async function main() {
     const c = i % 3, r = Math.floor(i % 21 / 3);
     return `<div class="c" style="left:${7.21 + c * 66.04}mm;top:${15.15 + r * 38.1}mm">${svg}<div class="t">${x.n ? `<b style="font-size:${fs1}pt">${wrap(x.n)}</b><span>${esc(x.s)}${x.s2 ? '<br>' + esc(x.s2) : ''}</span>` : '<b class="w"></b><b class="w"></b><span>이름을 적고, 처음 찍을 때<br>어떤 것인지 골라 주세요</span>'}<em>${x.e || '약장 앱 [입고]에서 찍기'}</em><i>${x.q}</i></div></div>`;
   }));
-  const pages = []; for (let i = 0; i < cell.length; i += 21) pages.push(`<section>${cell.slice(i, i + 21).join('')}<p>${i / 21 + 1} / ${Math.ceil(cell.length / 21)} · 약장 앱 키트 QR 스티커 · 실제 크기(100%)로 인쇄 · ${only ? '한 벌은 보관 자리에, 한 벌은 기계 옆에 붙여요' : '자리(선반·보관함)에 한 장만 붙이면 돼요'}</p></section>`);
+  const pages = []; for (let i = 0; i < cell.length; i += 21) pages.push(`<section>${cell.slice(i, i + 21).join('')}<p>${i / 21 + 1} / ${Math.ceil(cell.length / 21)} · 약장 앱 키트 QR 스티커 · 실제 크기(100%)로 인쇄 · ${only ? '한 벌은 기계 옆에, 한 벌은 보관 자리에 붙여요' : '자리(선반·보관함)에 한 장만 붙이면 돼요'}</p></section>`);
   const html = `<!doctype html><meta charset="utf-8"><style>${font}@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Klatin,Kkorean,"Noto Sans KR","Malgun Gothic",sans-serif;color:#000}
 section{position:relative;width:210mm;height:297mm;overflow:hidden;break-after:page}section:last-child{break-after:auto}section>p{position:absolute;left:0;right:0;top:6mm;margin:0;text-align:center;font-size:8pt;color:#666}
 .c{position:absolute;width:63.5mm;height:38.1mm;border:.15mm solid #bbb;border-radius:1.5mm;display:flex;align-items:center;gap:1mm;padding:1.5mm 2mm 1.5mm 1mm;overflow:hidden}.c svg{flex:none;width:30mm;height:30mm}

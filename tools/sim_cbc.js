@@ -11,7 +11,7 @@ const make = new Function('Date', 'stock', `let P={},T={kitunk:{}},rn=0;const NO
   patchP=(id,f)=>{const p=P[id];for(const k in f){if(f[k]===null||f[k]===undefined)delete p[k];else p[k]=JSON.parse(JSON.stringify(f[k]))}};${body}
   return {P,T,MKL,mkWhen,mkDue,mkAdd,mkMo,mkWake,mkOk}`);
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
-/* tap: 새 통을 열 때 [새 통 열기]를 누를 확률 · ans: '재고 확인 필요'가 떠 있는 날 세어 볼 확률 · guess: 시작할 때 "한 통으로 며칠쯤"을 적음(±30%) */
+/* tap: 새 통을 뜯을 때 QR을 찍거나 [새 통 뜯음]을 누를 확률 · ans: '재고 확인 필요'가 떠 있는 날 세어 볼 확률 · guess: 시작할 때 "한 통으로 며칠쯤"을 적음(±30%) */
 function clinic(seed, { tap, ans, guess }) {
   const R = rng(seed), st = { n: 0 }, E = make(FakeDate, st), T = E.T, poi = m => { const L = Math.exp(-m); let k = 0, p = 1; do { k++; p *= R() } while (p > L); return k - 1 };
   const lam = 1.5 + R() * 3, over = R() * 3, err = R() * .1, life = 12 + R() * 110, day = lam * (1 + err) + over, cap = life * day, Q = 1 + Math.floor(R() * 4), lead = 1 + Math.floor(R() * 7);
@@ -28,7 +28,7 @@ function clinic(seed, { tap, ans, guess }) {
       if (!done && un === 0 && use < cap * .02) order(true) } }   // 앱이 안 알려 줘서 다 떨어질 때 사람이 앎
   return o }
 const N = +process.argv[2] || 400, pct = (a, q) => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : 0 };
-for (const [nm, v] of [['새 통을 열 때마다 누름', { tap: 1, ans: .3 }], ['열 번에 두 번 빠뜨림', { tap: .8, ans: .3 }], ['절반만 누름', { tap: .5, ans: .2 }], ['안 누르지만 확인은 함', { tap: 0, ans: .3 }], ['안 누르고 확인도 안 함', { tap: 0, ans: 0 }], ['안 누르고 어림만 적음', { tap: 0, ans: 0, guess: 1 }], ['절반만 누름 + 어림', { tap: .5, ans: .2, guess: 1 }]]) {
+for (const [nm, v] of [['새 통을 뜯을 때마다 찍음', { tap: 1, ans: .3 }], ['열 번에 두 번 빠뜨림', { tap: .8, ans: .3 }], ['절반만 찍음', { tap: .5, ans: .2 }], ['안 찍지만 확인은 함', { tap: 0, ans: .3 }], ['안 찍고 확인도 안 함', { tap: 0, ans: 0 }], ['안 찍고 어림만 적음', { tap: 0, ans: 0, guess: 1 }], ['절반만 찍음 + 어림', { tap: .5, ans: .2, guess: 1 }]]) {
   const first = [], next = []; let dry = 0, ask = 0; for (let s = 1; s <= N; s++) { const o = clinic(s * 7919, v); dry += o.dry > 0; ask += o.ask; o.al.forEach(x => (x.cyc ? next : first).push(x)) }
   const f = L => `${L.length}번 중 못 알림 ${(L.filter(x => x.miss).length / L.length * 100).toFixed(1)}% · 알릴 때 남은 양 ${pct(L.map(x => x.left / x.life), .05).toFixed(1)}~${pct(L.map(x => x.left / x.life), .5).toFixed(1)}~${pct(L.map(x => x.left / x.life), .95).toFixed(1)}통(하위 5%·가운데·상위 5%) · 날수 ${pct(L.map(x => x.left), .05).toFixed(0)}~${pct(L.map(x => x.left), .5).toFixed(0)}~${pct(L.map(x => x.left), .95).toFixed(0)}일`;
   console.log(`[${nm}] 2년 동안 한 번이라도 떨어진 곳 ${(dry / N * 100).toFixed(1)}% · 확인 부탁 한 해 ${(ask / N / 2).toFixed(1)}번\n   첫 주문: ${f(first)}\n   그다음: ${f(next)}`) }
