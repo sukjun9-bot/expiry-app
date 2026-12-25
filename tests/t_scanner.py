@@ -29,5 +29,5 @@ start();a.js("()=>window.__t.openP('pBox',null)");pg.click('#pName');pg.keyboard
 # 검색 칸에서 찍기
 start();pg.click('#q');typ(X);ck('검색 칸에서 찍으면 정보만',on('nSheet') and pg.input_value('#q')=='' );a.idle();ck('  재고 그대로',C()['lots']['l1']['qty']==3)
 # 사람이 천천히 치는 것은 리더기로 보지 않음
-start();pg.click('#scanIn');kb.type(A,delay=70);pg.wait_for_timeout(600);ck('손으로 치면 엔터를 눌러야 처리',not on('iSheet') and pg.input_value('#scanIn')==A);kb.press('Enter');pg.wait_for_timeout(200);ck('  엔터 → 처리',on('iSheet'))
+start();ck('리더기를 안 쓰는 휴대폰은 입력 칸을 숨김',pg.is_hidden('#scanIn'));pg.click('#toolBtn');pg.click('#numBtn');ck('  ⚙ 설정 → 번호 직접 적기로 나옴',pg.is_visible('#scanIn') and pg.is_hidden('#toolBox') and a.js("()=>document.activeElement.id")=='scanIn');pg.click('#scanIn');kb.type(A,delay=70);pg.wait_for_timeout(600);ck('손으로 치면 엔터를 눌러야 처리',not on('iSheet') and pg.input_value('#scanIn')==A);kb.press('Enter');pg.wait_for_timeout(200);ck('  엔터 → 처리',on('iSheet'))
 end()
