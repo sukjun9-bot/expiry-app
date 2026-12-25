@@ -20,6 +20,10 @@ card=lambda n:pg.locator('.mkc',has=pg.locator('b',has_text=re.compile('^'+re.es
 def inn(n):pg.click(f'[data-opin="{pid(n)}"]');pg.wait_for_timeout(120)
 def left(v):pg.fill('#askN',str(v));btn('#askBtns','확인하고 입고')
 def put(q):pg.click('#iChips [data-e="2099-12-31"]');pg.fill('#iQty',str(q));pg.click('#inf .pri');a.idle()
+def tapn(n,left=None):   # [새 통 열기] → 남은 통 수 확인
+    pg.click(f'[data-mkop="{pid(n)}"]');pg.wait_for_timeout(80)
+    if left is not None:pg.fill('#askN',str(left))
+    btn('#askBtns','새 통 열기');a.idle()
 def tab():a.js("()=>window.__t.setTab('kit')");pg.wait_for_timeout(100)
 import re,math,datetime
 H,Y,R='CBC Diluent(희석액)','CBC Lyse(용혈제)','CBC Rinse(세척액)'

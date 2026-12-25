@@ -17,7 +17,7 @@ btn('#askBtns','확인하고 입고');ck('  안 적으면 넘어가지 않음',o
 inn(H);left(1);ck('  남은 통 수로 재고도 맞춤(4 → 1)',on('iSheet') and qty(H)==1 or (a.idle() or qty(H)==1),qty(H));put(2);h=hs(H);ck('기록: 3통으로 132번',len(h)==1 and h[0]['q']==4 and h[0]['l']==1 and h[0]['e']-h[0]['m']==132,h)
 ck('  새로 재기 시작(남은 1 + 새 2)',pr(H)['mq']==3 and pr(H)['mn']==139 and qty(H)==3,pr(H));ck('  한 통에 44번이라고 알려 줌','지난번 3통으로 CBC 132번(한 통에 44번)' in tx('toastT'),tx('toastT'))
 ck('  카드에 평균과 지난번','한 통에 평균 44번' in card(H) and '3통으로 132번 (10/30~12/25)' in card(H).replace(MDS,'10/30~12/25'),card(H))
-w=when(44,132,56,3.5);ck('  언제 주문하고 언제 떨어지는지',dt(w[0])+' 주문하면 돼요' in card(H) and dt(w[1])+' 떨어져요' in card(H) and 40<w[0]<50 and 60<w[1]<70,(w,card(H)))
+w=when(132/3.5,132,56,3.5);ck('  언제 주문하고 언제 떨어지는지',dt(w[0])+' 주문하면 돼요' in card(H) and dt(w[1])+' 떨어져요' in card(H) and 35<w[0]<45 and 50<w[1]<60,(w,card(H)))
 # --- 취소 ---
 pg.click('#toastU');a.idle();p=pr(H);ck('그 입고를 취소하면 기록이 되살아나 이어서 잼',not hs(H) and p['mq']==4 and p['mn']==7 and abs(p['mt']-(now-56*DAY))<1000 and qty(H)==1 and '132번' in card(H),p)
 inn(H);left(0);put(1);ck('다시: 다 썼으면 4통으로 계산',hs(H)[0]['q']-hs(H)[0]['l']==4 and '한 통에 33번' in tx('toastT') and pr(H)['mq']==1,tx('toastT'));inn(H);ck('  이어서 온 두 번째 통은 안 물어봄',on('iSheet') and not on('ask'));put(1);ck('  통 수만 늘고 기록은 하나',pr(H)['mq']==2 and len(hs(H))==1)
@@ -40,15 +40,15 @@ kit();begin(H,0);ck('안 뜯은 통이 0이면 바로 주문 필요','안 뜯은
 a.ext('DELETE',CN);pg.wait_for_timeout(80);run(3);ck('서버 횟수가 0부터 다시 시작해도 음수가 안 됨','3번 검사했어요' in card(H),card(H))
 # --- 서버 PC가 시험 모드일 때 시작해도 숫자가 맞게 ---
 kit(cd(run=None));begin(H,3);k=pid(H);a.ext('PATCH','core/products/'+k,{'mt':now-14*DAY,'mi':now-14*DAY});pg.wait_for_timeout(80);ck('시험 모드라 2주째 횟수가 안 오면 알려 줌',pr(H)['mn']==0 and '아직 한 번도 안 왔어요' in card(H) and '시험 모드' in card(H),card(H))
-inn(H);ck('  그사이 들어와도 남은 통을 안 물어보고 기록도 안 남김',on('iSheet') and not on('ask'));put(1);ck('  통 수만 맞춤',pr(H)['mq']==4 and not hs(H) and pr(H)['mw']==1,pr(H));pg.click(f'[data-mkop="{k}"]');a.idle()
+inn(H);ck('  그사이 들어와도 남은 통을 안 물어보고 기록도 안 남김',on('iSheet') and not on('ask'));put(1);ck('  통 수만 맞춤',pr(H)['mq']==4 and not hs(H) and pr(H)['mw']==1,pr(H));tapn(H)
 run(1);a.idle();p=pr(H);ck('첫 횟수가 온 때부터, 그때 안 뜯은 통 수로 잼','mw' not in p and p['mt']>now-1000 and p['mq']==3 and p['mn']==0 and '1번 검사했어요' in card(H) and '시험 모드' not in card(H),p)
 kit();begin(H,2);ago(H,6);ck('세던 것이 며칠째 0번이면 연결을 보라고 알려 줌','일째 CBC가 안 세어졌어요' not in card(H),card(H));a.ext('PATCH',CN,{'t':now-5*DAY});pg.wait_for_timeout(80);ck('  마지막 검사가 5일 전','5일째 CBC가 안 세어졌어요' in card(H),card(H));ago(H,20);inn(H);left(0);put(2);ck('  한 번도 안 세어진 기간은 기록으로 안 남김',not hs(H) and pr(H)['mq']==2,pr(H))
 # --- 새 통 열기 · 폐기 ---
-kit();begin(H,3);k=pid(H);pg.click(f'[data-mkop="{k}"]');a.idle();ck('새 통 열기: 안 뜯은 통만 줄고 재는 것은 그대로',qty(H)==2 and pr(H)['mq']==3 and '2개 남음' in tx('toastT'));pg.click(f'[data-mkop="{k}"]');a.idle();pg.click('#toastU');a.idle();ck('  취소',qty(H)==2)
+kit();begin(H,3);k=pid(H);tapn(H);ck('새 통 열기: 안 뜯은 통만 줄고 재는 것은 그대로',qty(H)==2 and pr(H)['mq']==3 and '2개 남음' in tx('toastT'));tapn(H);pg.click('#toastU');a.idle();ck('  취소',qty(H)==2)
 ago(H,14);run(40);inn(H);ck('  열 때마다 눌렀으면 남은 통 수가 채워져 있음',pg.input_value('#askN')=='2');btn('#askBtns','확인하고 입고');put(1);ck('  1통으로 40번',hs(H)[0]['q']-hs(H)[0]['l']==1 and pr(H)['mq']==3)
 l=[i for i,v in C()['lots'].items() if v['pid']==k and v['qty']>0][0];g=a.js("l=>window.__t.changeLot(l,-1,'dis')",l);a.idle();ck('버린 통은 검사에 쓴 통으로 안 셈',pr(H)['mq']==2 and qty(H)==2,pr(H));a.js("g=>window.__t.undoLog(g)",g);a.idle();ck('  폐기를 취소하면 되돌림',pr(H)['mq']==3)
-for _ in range(3):pg.click(f'[data-mkop="{k}"]');a.idle()
-ck('다 열면 주문 필요',a.js("k=>window.__t.stat(k).need",k) and '주문 필요' in card(H));pg.click(f'[data-mkop="{k}"]');ck('  더 없으면 알려 줌','안 뜯은 통이 없는' in tx('toastT') and qty(H)==0)
+for _ in range(3):tapn(H)
+ck('다 열면 주문 필요',a.js("k=>window.__t.stat(k).need",k) and '주문 필요' in card(H));pg.click(f'[data-mkop="{k}"]');ck('  0개인데 또 열면 입고부터 하라고 알려 주지만 막지는 않음','0개로 적혀 있었어요' in tx('askP') and '[입고]로' in tx('askP') and pg.input_value('#askN')=='0',tx('askP'));btn('#askBtns','새 통 열기');a.idle();ck('  재고는 0 그대로, 연 것은 기록',qty(H)==0 and pr(H)['mo']['f']==1 and '새 통을 열었어요' in tx('toastT'),pr(H));pg.click('#toastU');a.idle();ck('  취소하면 그대로',qty(H)==0,qty(H))
 # --- 그만두기 ---
 kit();begin(H,2);pg.click(f'[data-mkv="{pid(H)}"]');btn('#nmBox','재기 그만두기');btn('#askBtns','그만두기');a.idle();p=pr(H);ck('그만두면 재던 것만 지워지고 통 수는 남음',not [x for x in p if x in ('mk','mw','mt','mn','mq','mh','mo','mg')] and qty(H)==2,p);run(1);ck('  CBC는 다시 새 항목 알림으로',pg.is_visible('#kitUnk'));k=pid(H);pg.locator('#list [data-mkgo]').first.click();ck('  다시 재면 같은 용액으로 이어짐(두 개가 안 됨)',pg.input_value('#mqDILUENT')=='2');pg.fill('#mqDILUENT','3');pg.click('#mf .pri');a.idle();ck('  통 수도 맞춤',pid(H)==k and pr(H)['mk']==K and pr(H)['mq']==3 and qty(H)==3 and sum(v['name']==H for v in C()['products'].values())==1,pr(H))
 # --- 예전에 CBC를 연결한 키트가 있을 때 ---

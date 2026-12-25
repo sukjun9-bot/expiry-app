@@ -936,7 +936,7 @@ function stat(pid){
   const c=n===null?'none':n<0?'exp':n<=30?'30':n<=(+p.warn||90)?'warn':'ok';
   const out=tot===0&&!p.lvl,pend=!!p.ordAt&&+p.ordQty>(p.ordGot||0),ordd=!!p.ordAt&&(ord||pend),need=ord&&!ordd;
   const odD=ordd?(Date.now()-Math.max(+p.ordAt||0,+p.chk||0))/864e5:0;
-  const ck=!ckOn(p)?'':p.pill&&tot===0&&+p.rxAcc>=99?'zero':ordd&&odD>=(+p.chk>+p.ordAt?CK.again:CK.od)?'in':soon&&!early&&!p.ordAt?'near':p.pill&&!p.chk&&p.cq==null&&rxOf(p).length?'first':'';
+  const ck=p.mk?ordd&&odD>=(+p.chk>+p.ordAt?CK.again:CK.od)?'in':!ordd&&mkDue(p,tot)?'mk':'':!ckOn(p)?'':p.pill&&tot===0&&+p.rxAcc>=99?'zero':ordd&&odD>=(+p.chk>+p.ordAt?CK.again:CK.od)?'in':soon&&!early&&!p.ordAt?'near':p.pill&&!p.chk&&p.cq==null&&rxOf(p).length?'first':'';
   return {p,ls,tot,expd,e,n,ord,lvlOrd,off,out,ordd,need,c,used,early,ck,mkw};
 }
 /* 주문 수량은 세는 단위(알)로 저장하고, 화면에는 통 수로 보여 줘요 */
@@ -1192,7 +1192,7 @@ function render(){
 const CKG=['거의 없음','¼','절반','¾','가득'],ckT={};let ckAll=false;
 function ckEst(x){const k=countsIn(x.p)?kitPer(x.p):1,t=x.ck==='near'&&x.used?Math.max(0,Math.round(x.tot-ckRate(x.p)*x.used)):x.tot,s=k>1?Math.floor(t/k):t;return {k,t,s,g:k>1?Math.round((t-s*k)/k*4):0}}
 const ckWhy=x=>{const k=kitPer(x.p),u=un(x.p),n=x.used/k,t=ckEst(x).t,mn=+x.p.min||0;
-  return x.ck==='zero'?'앱은 0알인데 처방이 나갔어요. 입고를 안 찍은 통이 있나요?':x.ck==='in'?`주문한 지 ${Math.floor((Date.now()-x.p.ordAt)/864e5)}일 됐어요. 들어왔는데 입고를 안 찍었나요?`:x.ck==='first'?'아직 한 번도 안 셌어요. 처음 한 번만 봐 주세요.'
+  return x.ck==='zero'?'앱은 0알인데 처방이 나갔어요. 입고를 안 찍은 통이 있나요?':x.ck==='in'?`주문한 지 ${Math.floor((Date.now()-x.p.ordAt)/864e5)}일 됐어요. 들어왔는데 입고를 안 찍었나요?`:x.ck==='first'?'아직 한 번도 안 셌어요. 처음 한 번만 봐 주세요.':x.ck==='mk'?mkAvg(x.p)||x.p.mg?'CBC를 한 횟수로 보면 새 통을 열었을 때예요. 안 뜯은 통이 몇 개 남았나요?':'안 뜯은 통을 센 지 한 달이 됐어요. 몇 개 남았나요?'
     :`마지막으로 센 뒤 ${x.used}${u}${k>1?`(${n>=10?Math.round(n):Math.round(n*2)/2}${packU(x.p)})`:''} 썼어요. 기록은 ${x.tot}${u}${t<x.tot?`인데 실제는 ${t}${u}쯤일 거예요`:'예요'}. ${mn?`주문 기준 ${mn}${u}`:'다 쓰면 주문'}`};
 /* 개수 칸: 안 뜯은 통 −/+ 와 열린 통 눈대중. 숫자를 누르면 정확한 개수로 적어요 */
 function cntRows(x,pri){const e=ckEst(x),d=ckT[x.id]||{},s=d.s??e.s,g=d.g??e.g,ed=d.s!==undefined||d.g!==undefined,id=esc(x.id),nm=esc(x.p.name),b=esc(countsIn(x.p)?packU(x.p):un(x.p));
@@ -1234,7 +1234,7 @@ function askStop(id){const x=stat(id);if(!x.need||x.tot>0)return;ask('이 제품
 function askDel(pid){const p=P[pid];ask('약을 목록에서 삭제할까요?',`${p.name}와 남은 재고 기록이 모두 사라집니다. 되돌릴 수 없어요.`,[['삭제','del',()=>{Object.keys(L).filter(k=>L[k].pid===pid).forEach(k=>drop('lots',k));drop('products',pid);if(opId===pid)opSet('');closeAll();render();say(`${p.name} 삭제됨`)}]])}
 function opDis(id){const x=stat(id),l=x.ls.filter(o=>days(o.exp)<0);if(!l.length)return;ask('기한 지난 것을 폐기할까요?',`${x.p.name} · ${l.map(o=>`${o.exp} ${o.qty}${un(x.p)}`).join(', ')}를 0으로 만들어요. 기록·취소 탭에서 되돌릴 수 있어요.`,[['폐기','del',()=>{const grp=rid('x');l.forEach(o=>changeLot(o.id,-o.qty,'dis',grp));render();toast(`${x.p.name} 기한 지난 ${x.expd}${un(x.p)} 폐기`,grp);askStop(id)}]])}
 function ckDraw(allA){const B=$('ckBox');B.hidden=tab!=='chk';if(tab!=='chk')return;
-  const q=$('q').value.trim().toLowerCase(),rk={zero:0,in:1,first:2,near:3},R=allA.filter(x=>x.ck&&(!q||[x.p.name,x.p.alias,locOf(x.p),stoOf(x.p)].join(' ').toLowerCase().includes(q)))
+  const q=$('q').value.trim().toLowerCase(),rk={zero:0,in:1,first:2,mk:2,near:3},R=allA.filter(x=>x.ck&&(!q||[x.p.name,x.p.alias,locOf(x.p),stoOf(x.p)].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>(!!a.p.kit-!!b.p.kit)||(rk[a.ck]-rk[b.ck])||String(locOf(a.p)||'힣').localeCompare(String(locOf(b.p)||'힣'),'ko')||String(a.p.name).localeCompare(String(b.p.name),'ko'));
   for(const k in ckT)if(!R.some(x=>x.id===k))delete ckT[k];
   const card=x=>{if(x.id===opId)return opCard(x);const id=esc(x.id),l=[locOf(x.p),stoOf(x.p)&&'보관: '+stoOf(x.p)].filter(Boolean).join(' · ');
@@ -1681,44 +1681,53 @@ $('kcB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
    횟수는 서버 PC가 쌓아 둔 core/kitunk/<항목>/n 이에요(키트에 연결 안 된 검사는 할 때마다 1씩 늘어요). 그래서 재는 동안에는 CBC를 다른 키트에 연결하지 않아요. 서버 PC가 시험 모드(dry)면 안 늘어요 → 막 시작한 것(mw)은 첫 횟수가 온 때를 시작으로 고쳐요(mkWake). 그래서 시험 모드 중에 시작해도 숫자가 맞아요.
    장비가 결과를 보낸 것만 1번이에요. 오류·세척에 쓴 용액은 횟수에 안 들어가지만, 그만큼 '한 통에 몇 번'이 적게 나와서 주문할 날짜에는 저절로 들어가요.
    products/<pid>: ms 어느 용액(MKS 첫 칸) · mk 재는 항목 · mw 첫 횟수를 기다리는 중 · mt 시작한 때 · mn 그때의 횟수 · mq 시작할 때 안 뜯은 통 수(들어온 것 포함) · mi 이어서 들어온 때 · mh/<id> 끝난 기록 {a 시작, b 끝, m·e 그때의 횟수, q 시작 통 수, l 남은 통 수}
-     mg 한 통으로 며칠쯤(적어 준 어림, 잰 것이 생기면 안 써요) · mo 안 뜯은 통 수를 마지막으로 확실히 안 때 {b 그때의 횟수, q 안 뜯은 통, f 쓰던 통에 남은 양(새로 열었으면 1, 모르면 반 통), k 잇달아 연 통 수, a 그 첫 통을 연 때의 횟수, g 그때의 기록, p 바로 앞의 mo, m 고치기 전 mq}
-   한 통에 몇 번 = (e − m) ÷ (q − l). 쓰던 통은 시작할 때도 끝날 때도 하나씩 있으니 세지 않아요. [새 통 열기]를 잇달아 눌렀으면 그 사이는 딱 한 통이라 같이 셈해요 */
+     mg 한 통으로 며칠쯤(적어 준 어림, 잰 것이 생기면 안 써요) · mo 안 뜯은 통 수를 마지막으로 센 때 {b 그때의 횟수, q 안 뜯은 통, f 쓰던 통에 남은 양(새로 열었으면 1, 아니면 1보다 작게)}
+     mc 새 통을 열며 잰 것 {a 첫 통을 연 때의 횟수, b 마지막 통을 연 때의 횟수, q 그 뒤 안 뜯은 통, u 그사이 쓴 통 수} · mu 기록을 취소할 때 되돌릴 값 {g 기록, o mo, c mc, q mq}
+   한 통에 몇 번은 두 가지로 재요. ① 들어온 때부터 다음에 들어올 때까지 (e − m) ÷ (q − l): 쓰던 통이 얼마나 남았는지 몰라서 대강이에요 ② [새 통 열기]를 누를 때마다 남은 통 수를 물어서 (b − a) ÷ u: 두 때 모두 쓰던 통이 꽉 차 있어서 딱 맞고, 중간에 한 번 안 눌렀어도 통 수로 맞아요
+   주문할 때(mkWhen)와 통 수를 확인할 때(mkDue)는 저장하지 않고 그때그때 셈해요. 가짜 병원으로 2년씩 돌려 보고 정한 것이라, 고치면 tools/sim_cbc.js 로 다시 돌려 보세요 */
 const MKS=[['DILUENT','Diluent','희석액','딜루언트, 딜런트'],['LYSE','Lyse','용혈제','라이즈, 라이스'],['RINSE','Rinse','세척액','린스']];   // QR 스티커 글자(바꾸지 마세요) · 통에 적힌 이름 · 뜻 · 다른 이름
 const MKK='BC2800|run',MKW=432e5,MKL={},mkNm=r=>`CBC ${r[1]}(${r[2]})`,mkMs=g=>MKS.find(r=>'KIT-BC2800-'+r[0]===String(g||'').toUpperCase()),mkOf=s=>Object.keys(P).find(id=>P[id].ms===s);   // MKW: 12시간 안에 이어서 들어온 통은 같은 입고 · MKL: 입고 전에 물어본 남은 통 수
 const mkIx=p=>{const i=MKS.findIndex(r=>r[0]===p.ms);return i<0?9:i},mkIds=g=>Object.keys(P).filter(id=>P[id].kit&&P[id].mk&&(!g||kqOf(P[id].mk)===String(g).toUpperCase())).sort((a,b)=>mkIx(P[a])-mkIx(P[b])),mkHas=k=>Object.values(P).some(p=>p.mk===k);
 const mkU=k=>((T&&T.kitunk)||{})[k]||{},mkN=k=>+mkU(k).n||0,mkGo=(p,m)=>{const n=mkN(p.mk);m=+m||0;return n>=m?n-m:n},mkRun=p=>mkGo(p,p.mn),mkR=v=>v<10?Math.round(v*10)/10:Math.round(v);
 const mkHs=p=>Object.entries(p.mh||{}).map(([id,h])=>({id,...h,n:Math.max(0,h.e-h.m),u:h.q-h.l})).sort((a,b)=>b.b-a.b);
-const mkTp=p=>{const o=p.mo;return o&&o.k>1&&o.b>o.a?{n:o.b-o.a,u:o.k-1}:{n:0,u:0}};
-const mkAvg=p=>{const H=mkHs(p).filter(h=>h.u>0),o=mkTp(p),u=H.reduce((s,h)=>s+h.u,o.u);return u?H.reduce((s,h)=>s+h.n,o.n)/u:0};
+/* 이번에 잰 것: 새 통을 열며 잰 것(x 딱 맞음)이 없으면, 재는 중에 통 수를 센 것으로 대강 */
+const mkEv=p=>{const c=p.mc,o=p.mo;if(c&&c.u>0&&c.b>c.a)return{n:c.b-c.a,u:c.u,x:1};const u=o&&o.f<1?(+p.mq||0)-o.q:0,n=u>0?o.b-(+p.mn||0):0;return n>0?{n,u}:{n:0,u:0}};
+const mkSum=p=>mkHs(p).filter(h=>h.u>0).reduce((s,h)=>({n:s.n+h.n,u:s.u+h.u,x:s.x}),mkEv(p)),mkAvg=p=>{const s=mkSum(p);return s.u?s.n/s.u:0};
 /* 하루 몇 번: 요즘 두 달쯤을 봐요. 며칠 안 셌을 때 숫자가 튀지 않게 12월 기록을 2주치 섞어요 */
 const mkDay=p=>{let n=mkRun(p),d=Math.max(0,Date.now()-p.mt)/864e5;for(const h of mkHs(p)){if(d>=60)break;n+=h.n;d+=(h.b-h.a)/864e5}const u=LISU[p.mk],w=u?14:0;return d+w>0?(n+(u?u[0]/LISD*w:0))/(d+w):0};
-const mkPer=p=>mkAvg(p)||(+p.mg||0)*mkDay(p);
-/* 남은 양(검사 몇 번): 안 뜯은 통 수를 마지막으로 안 때부터 셈해요 */
-const mkRem=p=>{const a=mkPer(p),o=p.mo||{b:p.mn,q:p.mq,f:.5};return a&&!p.mw?Math.max(0,((+o.q||0)+o.f)*a-mkGo(p,o.b)):null};
+/* 날짜를 셈할 때 쓰는 한 통에 몇 번: 대강 잰 것뿐이면 반 통을 더 쓴 것으로 쳐서 조금 일찍 알려요. 잰 것이 없으면 적어 준 어림 */
+const mkPer=p=>{const s=mkSum(p);return s.u?s.n/(s.u+(s.x?0:.5)):(+p.mg||0)*mkDay(p)};
+/* 남은 양(검사 몇 번): 안 뜯은 통 수를 마지막으로 센 때부터 셈해요 */
+const mkRem=(p,a)=>{const o=p.mo||{b:p.mn,q:p.mq,f:.5};return a&&!p.mw?Math.max(0,((+o.q||0)+o.f)*a-mkGo(p,o.b)):null};
 /* 며칠 뒤에 떨어지고(out) 며칠 뒤에 주문하면 되나(ord): 안 뜯은 통이 주문 기준(안 정했으면 0)만 남을 때. 한 통이 2주도 못 가면 떨어지기 2주 전 */
-const mkWhen=p=>{const r=mkRem(p),v=mkDay(p);return r===null||!v?null:{out:r/v,ord:Math.max(0,(r-Math.max(((+p.min||0)+1)*mkPer(p),14*v))/v)}};
+const mkWhen=p=>{const a=mkPer(p),r=mkRem(p,a),v=mkDay(p);return r===null||!v?null:{out:r/v,ord:Math.max(0,(r-Math.max(((+p.min||0)+1)*a,14*v))/v)}};
+/* 통 수를 확인할 때: 셈으로는 새 통을 열었을 때인데 적힌 통 수가 그대로. 한 통에 몇 번인지 아직 모르면 한 달에 한 번 */
+const mkDue=(p,q)=>{if(p.mw||q<1)return false;const a=mkA(p);return a?mkRem(p,a)<(q-.15)*a:Date.now()-Math.max(+p.mt||0,+p.chk||0)>30*864e5};
 const mkDt=d=>{const t=new Date(Date.now()+d*864e5),n=t.getDate();return d<1?'오늘':d<=14?md(t)+'쯤':d>300?`${t.getFullYear()}년 ${t.getMonth()+1}월쯤`:`${t.getMonth()+1}월 ${n<=10?'초':n<=20?'중순':'말'}쯤`};
 const mkSaid=p=>{const h=p.mk&&mkHs(p)[0];return h&&h.b===p.mt&&Date.now()-h.b<5e3?` · 지난번 ${h.u}통으로 CBC ${h.n}번(한 통에 ${mkR(h.n/h.u)}번)`:''};
-function mkWake(){for(const id in P){const p=P[id];if(p.mw&&p.mk&&mkRun(p)>0)patchP(id,{mw:null,mt:+T.kitunk[p.mk].t||Date.now(),mq:total(id),mo:null})}}
-/* 안 뜯은 통 수가 바뀌면 남은 양을 다시 셈할 기준(mo)도 고쳐요. 입고·폐기는 통 수만 */
-const mkPrev=o=>{if(!o)return null;const {p,...x}=o;return x};
-function mkMo(pid,k,d,g){const p=P[pid],o=mkPrev(p.mo),n=mkN(p.mk),q=total(pid);if(p.mw)return;
-  if(k==='open'&&d===-1)patchP(pid,{mo:{b:n,q,f:1,k:(o&&o.k||0)+1,a:o&&o.k?o.a:n,g,p:o}});
-  else if(k==='in'||k==='dis'){if(o)patchP(pid,{mo:{...o,q:Math.max(0,o.q+d),g:''}})}
-  else{const m=+p.mq||0,up=k==='adj'&&d>0&&Date.now()-Math.max(+p.mt||0,+p.mi||0)<MKW;patchP(pid,{mo:{b:n,q,f:.5,g,p:o,...(up?{m}:{})},...(up?{mq:m+d}:{})})}}   // 시작한 날 늘려 고친 것은 시작 통 수를 적게 적은 것(m: 고치기 전 mq). 줄인 것은 쓴 통일 수도 있어서 그대로 둬요
+function mkWake(){for(const id in P){const p=P[id];if(p.mw&&p.mk&&mkRun(p)>0)patchP(id,{mw:null,mt:+T.kitunk[p.mk].t||Date.now(),mq:total(id),mo:null,mc:null})}}
+/* 안 뜯은 통 수가 바뀌면 남은 양을 셈할 기준(mo)과 새 통을 열며 잰 것(mc)도 고쳐요. 입고·폐기는 통 수만 */
+let mkHd=false;   // 새 통을 열면서 통 수부터 맞추는 중(mkDo)
+function mkMo(pid,k,d,g){const p=P[pid],b=mkN(p.mk),q=total(pid),o=p.mo,c=p.mc,m=+p.mq||0;if(p.mw||mkHd)return;const mu={g,o:o||null,c:c||null,q:m};
+  if(k==='in'||k==='dis'){const f={};for(const x of ['mo','mc'])if(p[x])f[x]={...p[x],q:Math.max(0,p[x].q+d)};if(p.mu)f.mu=null;if(Object.keys(f).length)patchP(pid,f);return}
+  if(k==='open'){const u=c?c.q-q:0;patchP(pid,{mo:{b,q,f:1},mc:u>0?{a:c.a,b,q,u:c.u+u}:{a:b,b,q,u:0},mu,chk:Date.now()})}
+  else patchP(pid,{mo:{b,q,f:mkF(p,q)},...(c&&q>c.q?{mc:null}:{}),mu});
+  if(q>m)patchP(pid,{mq:q})}   // 시작할 때보다 많으면 시작 통 수를 적게 적은 것
 /* 기록 취소: 마지막에 한 일이면 그 앞으로, 아니면 지금 통 수로 */
-const mkUn=(g,id)=>{const o=P[g.pid].mo;if(o&&o.g===id)patchP(g.pid,{mo:o.p||null,...(o.m===undefined?{}:{mq:o.m})});else mkMo(g.pid,'',0,'')};
+const mkUn=(g,id)=>{const u=P[g.pid].mu;if(u&&u.g===id)patchP(g.pid,{mo:u.o||null,mc:u.c||null,mq:u.q,mu:null});else mkMo(g.pid,'',0,'')};
 /* 재기 시작할 때 이미 기한이 지나 있던 통은 처음부터 안 셌으니, 버려도 통 수에서 빼지 않아요 */
 const mkHad=(p,e)=>String(e||'')>=ymd(new Date(+p.mt||0));
+/* 통 수를 셌을 때 쓰던 통에 남은 양: 셈한 것과 맞으면 그대로, 벌써 다 썼어야 할 통이면 조금만, 셈보다 빨리 줄었으면(또는 아직 모르면) 반 통 */
+const mkA=p=>mkAvg(p)||mkPer(p),mkF=(p,q)=>{const a=mkA(p),r=mkRem(p,a),x=r===null?.5:r/a-q;return x<0?.2:x>1?.5:Math.min(.95,Math.round(x*100)/100)};
 /* [맞아요]: 센 통 수가 셈과 어긋날 때만 지금을 기준으로 다시 셈해요 */
-function mkOk(pid){const p=P[pid],a=mkPer(p),r=mkRem(p),q=total(pid);if(p.mw||(r===null?(p.mo?p.mo.q:+p.mq||0)===q:r>=q*a&&r<=(q+1)*a))return;mkMo(pid,'',0,'')}
+function mkOk(pid){const p=P[pid],a=mkA(p),r=mkRem(p,a),q=total(pid);if(p.mw||mkHd||(r===null?(p.mo?p.mo.q:+p.mq||0)===q:r>=q*a&&r<=(q+1)*a))return;mkMo(pid,'',0,'')}
 /* 새로 들어온 통을 넣기 전에 한 번만 물어요: 안 뜯은 통이 몇 개 남았나. 물었으면 true */
 function mkAsk(pid,go){const p=P[pid],t=Date.now(),a=MKL[pid];if(!p||!p.mk||p.mw||(a&&t-a.t<6e5)||t-Math.max(+p.mt||0,+p.mi||0)<MKW)return false;
   const c=total(pid),q=+p.mq||0;if(!q){MKL[pid]={n:c,t};return false}
   askNum({t:'새로 온 것 말고, 안 뜯은 통이 몇 개 남았나요?',p:`${p.name} · ${md(p.mt)}에 ${q}통으로 시작해서 CBC를 ${mkRun(p)}번 검사했어요. 남은 통 수를 알면 한 통에 몇 번인지 나와요. 쓰고 있는 통은 세지 않아요.`,def:c<q?String(c):'',min:0,req:true,unit:'통',chips:[0,1,2,3],btn:'확인하고 입고',
-    ok:n=>{MKL[pid]={n,t:Date.now()};if(n!==total(pid))setCount(pid,n,NOEXP);go()},more:[['잘 몰라요 (이번은 빼고 지금부터 다시 재기)','',()=>{MKL[pid]={n:null,t:Date.now()};go()}]]});return true}
+    ok:n=>{MKL[pid]={n,q,t:Date.now()};if(n!==total(pid))setCount(pid,n,NOEXP);go()},more:[['잘 몰라요 (이번은 빼고 지금부터 다시 재기)','',()=>{MKL[pid]={n:null,t:Date.now()};go()}]]});return true}
 /* 통이 들어왔어요: 지난번 것을 끝내고 새로 재기 시작 */
-function mkAdd(pid,d){const p=P[pid],t=Date.now(),a=MKL[pid],ok=a&&t-a.t<6e5,q=+p.mq||0,n=mkN(p.mk),had=total(pid)-d;delete MKL[pid];if(p.mw){patchP(pid,{mq:had+d,mi:t});return}
+function mkAdd(pid,d){const p=P[pid],t=Date.now(),a=MKL[pid],ok=a&&t-a.t<6e5,q=ok&&a.q||+p.mq||0,n=mkN(p.mk),had=total(pid)-d;delete MKL[pid];if(p.mw){patchP(pid,{mq:had+d,mi:t});return}
   if(!ok&&t-Math.max(+p.mt||0,+p.mi||0)<MKW){patchP(pid,{mq:q+d,mi:t});return}
   const l=!ok?had:a.n,u=l===null?0:q-l;if(l!==null&&q>0&&u===0){patchP(pid,{mq:q+d,mi:t});return}   // 그사이 한 통도 안 열었으면 이어서 재요
   const f={mt:t,mn:n,mi:null,mq:(l===null?had:l)+d};
@@ -1730,30 +1739,35 @@ function mkBack(g){const p=P[g.pid],d=+g.d||0,H=mkHs(p),h=H[0],q=Math.max(0,(+p.
   const r=H.find(x=>g.t>=x.a&&g.t<x.b);if(r)patchP(g.pid,{mh:{...p.mh,[r.id]:{...p.mh[r.id],q:r.q-d}}})}
 /* 키트 탭의 카드: 언제 주문하면 되는지가 맨 위 */
 const mkCard=x=>{if(x.id===opId)return opCard(x);const p=x.p,id=esc(x.id),n=mkRun(p),w=x.mkw,a=mkAvg(p),h=mkHs(p).find(o=>o.u>0),d=(Date.now()-p.mt)/864e5,idle=(Date.now()-Math.max(+mkU(p.mk).t||0,+p.mt||0))/864e5,l=x.ls.find(o=>days(o.exp)>=0&&o.exp!==NOEXP),out=w?w.out<1?'다 썼을 때가 됐어요':`이대로면 ${mkDt(w.out)} 떨어져요`:'';
-  const [b,s]=x.ordd?['주문했어요',out||'들어오면 [입고]로 통 수를 넣어 주세요']:x.need?['지금 주문하세요',(out||(x.tot?`안 뜯은 통이 ${esc(x.tot)}개예요`:'안 뜯은 통이 없어요'))+(w&&mkRem(p)<x.tot*mkPer(p)-.5?`<br>안 뜯은 통이 정말 ${esc(x.tot)}개 있나요? <button type="button" data-mkc="${id}">통 수 맞추기</button>`:'')]
+  const [b,s]=x.ordd?['주문했어요',x.ck==='in'?esc(ckWhy(x)):out||'들어오면 [입고]로 통 수를 넣어 주세요']:x.need?['지금 주문하세요',(out||(x.tot?`안 뜯은 통이 ${esc(x.tot)}개예요`:'안 뜯은 통이 없어요'))]
     :x.off?['주문 알림을 꺼 뒀어요',out]:p.mw?['아직 세기 전이에요','서버 PC가 CBC를 세기 시작하면 그날부터 재요']:w?[`${mkDt(w.ord)} 주문하면 돼요`,out]:['언제 주문할지 재는 중이에요','새 통을 열 때 [새 통 열기]를 눌러 주세요. 두 번째 통부터 날짜가 나와요'];
+  const ask1=x.ck==='mk'||(x.need&&w&&x.tot>0&&mkRem(p,mkA(p))<x.tot*mkA(p))?`<br>안 뜯은 통이 정말 ${esc(x.tot)}개 있나요? <button type="button" data-mkc="${id}">통 수 맞추기</button>`:'';
   const bad=p.mw?d>2?'아직 한 번도 안 왔어요. 서버 PC의 재고 연결이 시험 모드인지 봐 주세요':'':idle>4?`${Math.floor(idle)}일째 CBC가 안 세어졌어요. 서버 PC의 재고 연결을 봐 주세요`:'';
-  return `<div class="ckc mkc${x.need?' need':''}" data-op="${id}"><button type="button" class="oh" data-opx="${id}" aria-expanded="false"><span><b>${esc(p.name)}</b>${ordTags(x)}<small>안 뜯은 ${esc(x.tot)}통${l?' · 기한 '+esc(short(l.exp)):''}${x.expd?` · 기한 지난 ${esc(x.expd)}통`:''}</small></span></button><p class="mkn"><b>${b}</b><small>${s}</small></p>${p.mw?'':`<p class="wy">${md(p.mt)}부터 ${n}번 검사했어요${a?` · 한 통에 평균 <b>${mkR(a)}번</b>`:p.mg?` · 한 통에 ${esc(+p.mg)}일쯤(적어 준 어림)`:''}${h?`<br>지난번에는 ${h.u}통으로 ${h.n}번 (${md(h.a)}~${md(h.b)})`:''}</p>`}${bad?`<p class="wy bad">${bad}</p>`:''}<div class="go">${x.need||x.ordd?`<button type="button" class="${x.need?'pri':''}" data-ordq="${id}">${x.ordd?'주문 취소':'주문함'}</button>`:''}<button type="button" class="${x.need?'':'pri'}" data-opin="${id}">입고</button><button type="button" data-mkop="${id}">새 통 열기</button><button type="button" data-mkv="${id}">기록</button></div></div>`};
-/* 새 통을 열었어요: 안 뜯은 통 하나를 빼고, 앞 통으로 몇 번 했는지 알려 줘요 */
-function mkTap(id,code){const p=P[id],ls=lotsOf(id),l=(code&&code.exp&&ls.find(o=>o.exp===code.exp))||ls.find(o=>days(o.exp)>=0)||ls[0];if(!l){toast(`${p.name}: 안 뜯은 통이 없는 걸로 적혀 있어요. 들어온 통은 [입고]로 넣어 주세요`);return}
-  const o=p.mo,r=o&&o.k&&!p.mw?mkGo(p,o.b):0,g=changeLot(l.id,-1,'open',null,code?{code}:null);render();toast(`${p.name} 새 통을 열었어요 · 안 뜯은 통 ${total(id)}개 남음${r?` · 앞 통으로 ${r}번 검사`:''}${stat(id).need?' · 주문 필요!':''}`,G[g].grp)}
+  return `<div class="ckc mkc${x.need?' need':''}" data-op="${id}"><button type="button" class="oh" data-opx="${id}" aria-expanded="false"><span><b>${esc(p.name)}</b>${ordTags(x)}${x.ck?'<span class="tag t-ck">재고 확인 필요</span>':''}<small>안 뜯은 ${esc(x.tot)}통${l?' · 기한 '+esc(short(l.exp)):''}${x.expd?` · 기한 지난 ${esc(x.expd)}통`:''}</small></span></button><p class="mkn"><b>${b}</b><small>${s}${ask1}</small></p>${p.mw?'':`<p class="wy">${md(p.mt)}부터 ${n}번 검사했어요${a?` · 한 통에 평균 <b>${mkR(a)}번</b>`:p.mg?` · 한 통에 ${esc(+p.mg)}일쯤(적어 준 어림)`:''}${h?`<br>지난번에는 ${h.u}통으로 ${h.n}번 (${md(h.a)}~${md(h.b)})`:''}</p>`}${bad?`<p class="wy bad">${bad}</p>`:''}<div class="go">${x.need||x.ordd?`<button type="button" class="${x.need?'pri':''}" data-ordq="${id}">${x.ordd?'주문 취소':'주문함'}</button>`:''}<button type="button" class="${x.need?'':'pri'}" data-opin="${id}">입고</button><button type="button" data-mkop="${id}">새 통 열기</button><button type="button" data-mkv="${id}">기록</button></div></div>`};
+/* 새 통을 열었어요: 남은 통 수를 같이 물어서, 전에 안 누른 통이 있어도 맞춰요 */
+function mkTap(id,code){const p=P[id],t=total(id);askNum({t:'선반에 안 뜯은 새 통이 몇 개 남았나요?',p:`${p.name} · 방금 뜯은 통은 빼고 세요. ${t?`뜯기 전에는 ${t}개로 적혀 있었어요.`:'뜯기 전에 0개로 적혀 있었어요. 들어온 통은 [입고]로 넣어 주세요.'}`,def:String(Math.max(0,t-1)),min:0,req:true,unit:'통',chips:[0,1,2,3],btn:'새 통 열기',ok:n=>mkDo(id,n,code)})}
+function mkDo(id,n,code){const p=P[id],c=p.mc,t=total(id),was={mo:p.mo||null,mc:c||null,mq:p.mq??null,chk:p.chk??null,mu:null},u=c&&!p.mw?c.q-n:0,r=u>0?mkGo(p,c.b):0;let g0='';
+  if(n+1!==t){mkHd=true;try{g0=setCount(id,n+1,NOEXP).grp}finally{mkHd=false}}
+  const ls=lotsOf(id),l=(code&&code.exp&&ls.find(o=>o.exp===code.exp))||ls.find(o=>days(o.exp)>=0),g=changeLot(l.id,-1,'open',null,code?{code}:null);render();
+  toast(`${p.name} 새 통을 열었어요 · 안 뜯은 통 ${n}개 남음${r?u>1?` · 지난번부터 ${u}통으로 ${r}번 검사`:` · 앞 통으로 ${r}번 검사`:''}${stat(id).need?' · 주문 필요!':''}`,()=>{[g,...Object.keys(G).filter(k=>g0&&G[k].grp===g0).reverse()].forEach(undoLog);patchP(id,was);render();say('취소했습니다')})}
 /* 안 뜯은 통을 세어 맞추기 */
 const mkCnt=id=>{const p=P[id];askNum({t:'안 뜯은 통이 지금 몇 개 있나요?',p:`${p.name} · 쓰고 있는 통은 빼고 세요. 적은 수에 맞춰 주문할 날짜를 다시 셈해요.`,def:String(total(id)),min:0,req:true,unit:'통',chips:[0,1,2,3],btn:'저장',ok:n=>{const r=setCount(id,n,NOEXP);render();toast(`${p.name} 안 뜯은 통 ${n}개로 맞췄어요`,r.d?r.grp:null)}})};
 /* QR 스티커를 찍으면: 들어온 것인지 새 통을 연 것인지 물어봐요 */
 const mkScan=(pid,code)=>ask(P[pid].name,`안 뜯은 통이 ${total(pid)}개로 적혀 있어요. 무엇을 했나요?`,[['새로 들어왔어요 (입고)','pri',()=>inGo(pid,code)],['새 통을 열었어요','',()=>mkTap(pid)]]);
 /* 끝난 기록 보기·고치기 */
-function mkView(id){const p=P[id];if(!p||!p.mk)return;const H=mkHs(p),av=mkAvg(p),tp=mkTp(p),hide=f=>()=>{$('nmBox').hidden=true;f()},
+function mkView(id){const p=P[id];if(!p||!p.mk)return;const H=mkHs(p),av=mkAvg(p),tp=mkEv(p),hide=f=>()=>{$('nmBox').hidden=true;f()},
     PN=toolPN(p.name,av?`한 통에 평균 ${mkR(av)}번 검사했어요 (지금까지 쓴 ${H.reduce((s,h)=>s+Math.max(0,h.u),tp.u)}통으로 계산)`:'아직 한 통에 몇 번인지 몰라요. 새 통을 두 번 열거나, 새로 들어올 때 통 수를 넣으면 나와요.'),
     row=(a,b,...bs)=>{const d=mk('div','mkr'),t=mk('div');t.append(mk('b','',a),mk('small','',b));const w=mk('div','bs');w.append(...bs);d.append(t,w);PN.appendChild(d)},back=()=>{render();mkView(id)};
   row(`지금 ${mkRun(p)}번 검사했어요`,`${md(p.mt)}부터 · 시작할 때 안 뜯은 통 ${+p.mq||0}개`,toolB('지금부터 다시 재기','',hide(()=>askNum({t:'지금 안 뜯은 통이 몇 개 있나요?',p:`${p.name} · 지금까지 센 ${mkRun(p)}번은 버리고 지금부터 다시 세요. 끝난 기록은 그대로 있어요.`,def:String(total(id)),min:0,req:true,unit:'통',chips:[0,1,2,3],btn:'다시 재기',
-    ok:n=>{if(n!==total(id))setCount(id,n,NOEXP);patchP(id,{mt:Date.now(),mn:mkN(p.mk),mq:n,mi:null,mo:null});back()}}))));
+    ok:n=>{if(n!==total(id))setCount(id,n,NOEXP);patchP(id,{mt:Date.now(),mn:mkN(p.mk),mq:n,mi:null,mo:null,mc:null,mu:null});back()}}))));
   if(!av)row(p.mg?`한 통으로 ${+p.mg}일쯤 (적어 준 어림)`:'한 통으로 며칠쯤 쓰는지 아세요?','적어 두면 재는 동안에도 언제 주문할지 어림해 줘요',toolB(p.mg?'고치기':'적기','',hide(()=>askNum({t:'한 통으로 며칠쯤 쓰나요?',p:`${p.name} · 대강이면 돼요. 잰 것이 생기면 그걸로 바꿔요.`,def:p.mg?String(+p.mg):'',min:1,req:true,unit:'일',chips:[30,60,90],btn:'저장',ok:n=>{patchP(id,{mg:n});back()}}))));
-  if(tp.u)row(`새 통을 열며 잰 ${tp.u}통으로 ${tp.n}번 → 한 통에 ${mkR(tp.n/tp.u)}번`,'[새 통 열기]를 빠뜨린 적이 있으면 지워 주세요',toolB('지우기','',hide(()=>{patchP(id,{mo:{...p.mo,k:1,a:p.mo.b}});back()})));
+  if(tp.x)row(`새 통을 열며 잰 ${tp.u}통으로 ${tp.n}번 → 한 통에 ${mkR(tp.n/tp.u)}번`,'[새 통 열기]를 누를 때마다 센 통 수로 재요',toolB('지우기','',hide(()=>{patchP(id,{mc:{...p.mc,a:p.mc.b,u:0},mu:null});back()})));
+  else if(tp.u)row(`재는 중에 센 것으로 ${tp.u}통에 ${tp.n}번 → 한 통에 ${mkR(tp.n/tp.u)}번쯤`,'새로 들어오거나 새 통을 열면 더 정확해져요');
   H.forEach(h=>row(h.u>0?`${h.u}통으로 ${h.n}번 → 한 통에 ${mkR(h.n/h.u)}번`:`${h.n}번 (쓴 통 수를 몰라요)`,`${md(h.a)}~${md(h.b)} (${Math.max(1,Math.round((h.b-h.a)/864e5))}일) · ${h.q}통으로 시작해서 ${h.l}통 남음`,
     toolB('고치기','',hide(()=>askNum({t:'그때 안 뜯은 통이 몇 개 남아 있었나요?',p:`${p.name} · ${md(h.a)}에 ${h.q}통으로 시작했고, ${md(h.b)}에 새로 들어왔어요. 새로 온 것은 빼고 적어 주세요.`,def:String(h.l),min:0,req:true,unit:'통',chips:[0,1,2,3].filter(n=>n<h.q),btn:'저장',
       ok:n=>{if(n>=h.q)toast(`시작할 때 ${h.q}통이었으니 ${h.q-1}통까지만 적을 수 있어요`);else patchP(id,{mh:{...p.mh,[h.id]:{...p.mh[h.id],l:n}},...(h.b===p.mt?{mq:Math.max(0,(+p.mq||0)+n-h.l)}:{})});back()}}))),
     toolB('지우기','',hide(()=>ask('이 기록을 지울까요?',`${md(h.a)}~${md(h.b)} · ${h.u}통으로 ${h.n}번. 평균에서 빠져요. 재고는 그대로예요.`,[['지우기','del',()=>{const mh={...p.mh};delete mh[h.id];patchP(id,{mh});back()}]])))));
-  toolEnd(PN,toolB('재기 그만두기','',hide(()=>ask('횟수 재기를 그만둘까요?',`${p.name} · 재던 횟수와 끝난 기록이 지워져요. 안 뜯은 통 수는 그대로 남아요.`,[['그만두기','del',()=>{patchP(id,{mk:null,mw:null,mt:null,mn:null,mq:null,mi:null,mh:null,mo:null,mg:null});render();say(`${p.name} 횟수 재기를 그만뒀어요`)}]]))))}
+  toolEnd(PN,toolB('재기 그만두기','',hide(()=>ask('횟수 재기를 그만둘까요?',`${p.name} · 재던 횟수와 끝난 기록이 지워져요. 안 뜯은 통 수는 그대로 남아요.`,[['그만두기','del',()=>{patchP(id,{mk:null,mw:null,mt:null,mn:null,mq:null,mi:null,mh:null,mo:null,mc:null,mu:null,mg:null});render();say(`${p.name} 횟수 재기를 그만뒀어요`)}]]))))}
 /* 시작 창: 세 용액을 한 번에. 통 수를 비워 둔 용액은 안 재요 */
 const mkCl=()=>Object.keys(P).find(id=>P[id].kit&&lisOf(P[id]).includes(MKK)),mkNo=()=>MKS.filter(r=>!(P[mkOf(r[0])]||{}).mk);
 function mkOpen(s){const cl=mkCl(),R=mkNo();if(!R.length)return;$('mH').textContent='';
