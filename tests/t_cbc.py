@@ -21,7 +21,7 @@ def left(v):pg.fill('#askN',str(v));btn('#askBtns','확인하고 입고')
 def put(q):pg.click('#iChips [data-e="2099-12-31"]');pg.fill('#iQty',str(q));pg.click('#inf .pri');a.idle()
 def tab():a.js("()=>window.__t.setTab('kit')");pg.wait_for_timeout(100)
 import re
-H='CBC 희석액'
+H='CBC 희석액';MD=lambda t:f"{time.localtime(t/1000).tm_mon}/{time.localtime(t/1000).tm_mday}";MDS=MD(now-56*DAY)+'~'+MD(now)
 # --- 켜기 전에는 그대로 ---
 kit();ck('켜기 전: 단추만 있고 아무것도 저장 안 함',pg.locator('#list [data-mkgo]').count()==1 and pg.locator('.mkc').count()==0 and not [l for l in a.log() if l['m']!='GET'],a.log())
 ck('  새 검사 항목 알림은 그대로',pg.is_visible('#kitUnk') and '1개' in tx('kitUnk'));pg.click('#kitUnk');ck('  알림에서도 재기를 시작할 수 있음',pg.is_visible('#kMk'));pg.click('#kMk');pg.wait_for_timeout(80);ck('  시작 창이 열림',on('mSheet') and not on('kSheet'))
@@ -32,12 +32,12 @@ ck('  다른 알림에서 빠짐(두 번 안 물어봄)',pg.is_hidden('#kitUnk')
 run(1);run(1);a.idle();ck('CBC를 할 때마다 바로 늘어남','2번 검사했어요' in card(H) and '다음에 들어올 때' in card(H) and 'mw' not in pr(H),card(H));a.log('clear');run(1);run(-1);a.idle();ck('  그 뒤로는 검사마다 앱이 저장하는 것이 없음(트래픽)',not [l for l in a.log() if l['m']!='GET'],a.log())
 inn(H);ck('같은 날 이어서 들어온 통은 안 물어봄',on('iSheet') and not on('ask') and '통 수' in tx('inf') and pg.is_hidden('#iPerB'));put(1);ck('  시작 통 수에 더해짐',pr(H)['mq']==4 and not hs(H) and qty(H)==4,pr(H))
 # --- 다음에 들어올 때 ---
-ago(H,56);run(130);ck('56일 뒤: 하루 몇 번','132번' in card(H) and '하루 2.4번' in card(H),card(H))
+ago(H,56);run(130);ck('56일 뒤: 하루 몇 번','132번' in card(H) and '하루 2.4번쯤' in card(H),card(H))
 inn(H);ck('입고 전에 남은 통 수를 물어봄',on('ask') and '안 뜯은 통이 몇 개' in tx('askT') and '4통으로 시작해서 CBC를 132번' in tx('askP') and pg.input_value('#askN')=='',tx('askP'))
 btn('#askBtns','확인하고 입고');ck('  안 적으면 넘어가지 않음',on('ask'));btn('#askBtns','취소');ck('  취소하면 아무것도 안 바뀜',not on('iSheet') and qty(H)==4 and not hs(H))
 inn(H);left(1);ck('  남은 통 수로 재고도 맞춤(4 → 1)',on('iSheet') and qty(H)==1 or (a.idle() or qty(H)==1),qty(H));put(2);h=hs(H);ck('기록: 3통으로 132번',len(h)==1 and h[0]['q']==4 and h[0]['l']==1 and h[0]['e']-h[0]['m']==132,h)
 ck('  새로 재기 시작(남은 1 + 새 2)',pr(H)['mq']==3 and pr(H)['mn']==139 and qty(H)==3,pr(H));ck('  한 통에 44번이라고 알려 줌','지난번 3통으로 CBC 132번(한 통에 44번)' in tx('toastT'),tx('toastT'))
-ck('  카드에 평균과 남은 날','한 통에 평균 44번' in card(H) and '3통으로 132번' in card(H) and '약 56일 더' in card(H),card(H))
+ck('  카드에 평균과 남은 날','한 통에 평균 44번' in card(H) and '3통으로 132번 (10/30~12/25)' in card(H).replace(MDS,'10/30~12/25') and '약 56일 더' in card(H),card(H))
 # --- 취소 ---
 pg.click('#toastU');a.idle();p=pr(H);ck('그 입고를 취소하면 기록이 되살아나 이어서 잼',not hs(H) and p['mq']==4 and p['mn']==7 and abs(p['mt']-(now-56*DAY))<1000 and qty(H)==1 and '132번' in card(H),p)
 inn(H);left(0);put(1);ck('다시: 다 썼으면 4통으로 계산',hs(H)[0]['q']-hs(H)[0]['l']==4 and '한 통에 33번' in tx('toastT') and pr(H)['mq']==1,tx('toastT'));inn(H);ck('  이어서 온 두 번째 통은 안 물어봄',on('iSheet') and not on('ask'));put(1);ck('  통 수만 늘고 기록은 하나',pr(H)['mq']==2 and len(hs(H))==1)
