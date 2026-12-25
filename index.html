@@ -669,10 +669,13 @@ function gs1(raw,lots){
   const up=v=>(v||'').trim().toUpperCase();
   return {gtin:g,exp:o['17']?fromYYMMDD(o['17']):o['15']?fromYYMMDD(o['15']):null,mfg:o['11']?fromYYMMDD(o['11']):null,lot:up(o['10']),serial:up(o['21']),cnt:+(o['37']||o['30'])||0,kind:'2D',guess,chk:gtOk(g),ai:o};
 }
+/* 우리 QR 스티커 안에는 앱 주소가 들어 있어요(폰 카메라로도 열리게). 앱 안 카메라·리더기로 찍으면 글자(KIT-…)만 꺼내 써요 */
+const qrOf=s=>{const m=/^https?:\/\/[^\s]*?[?&]qr=((?:KIT|STICKER)-[A-Z0-9-]{1,60})(?:[&#]|$)/i.exec(s);return m?m[1].toUpperCase():''};
 /* lots: 이 약에 이미 있는 로트들(구분자가 빠진 바코드를 나눌 때 참고) */
 function readCode(raw,lots){
   const s0=normRaw(raw);if(!s0)return null;const keep=s0.replace(/\x1d/g,'\u241d').slice(0,200);
   const g=gs1(raw,lots);if(g&&(g.bad||g.gtin.length===14)&&(g.bad||g.chk||g.exp||g.lot))return {...g,raw:keep};
+  const kq=qrOf(unHan(s0));if(kq)return {gtin:kq,exp:null,lot:'',serial:'',kind:'기타',chk:null,raw:keep};
   if(/^(https?:|www\.)/i.test(s0))return {gtin:'',exp:null,lot:'',serial:'',kind:'QR',bad:'qr',raw:keep};
   let d=unHan(s0).replace(/\s/g,'');const tw=/^(\d{12,14})\1$/.exec(d);if(tw)d=tw[1];
   if(/^\d{8,14}$/.test(d)){let p=d.padStart(14,'0');
@@ -688,6 +691,10 @@ const DBH='https://handoff-7772b-default-rtdb.asia-southeast1.firebasedatabase.a
 function getRoom(){let r='';try{r=new URLSearchParams(location.search).get('r')||'';if(r)localStorage.setItem('exp-room',r);else r=localStorage.getItem('exp-room')||''}catch(e){}
   r=r.replace(/[^A-Za-z0-9_-]/g,'');return r}
 const ROOM=getRoom(),BASE=DBH+'/expiry/'+ROOM;
+/* 폰 기본 카메라로 QR 스티커를 찍으면 이 앱이 …/?qr=KIT-… 주소로 열려요. 주소에 병원 코드는 없어요(그 브라우저에 저장해 둔 것을 써요).
+   주소에서 바로 지워서 새로고침해도 다시 실행되지 않게 해요 */
+let QRQ='',qrT=0;
+try{const u=new URL(location.href),v=u.searchParams.get('qr');if(v!==null){if(/^(KIT|STICKER)-[A-Z0-9-]{1,60}$/i.test(v))QRQ=v.toUpperCase();u.searchParams.delete('qr');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
 try{me=localStorage.getItem('exp-me')||''}catch(e){}
 const STF={};
 const MAP={products:P,lots:L,logs:G,zones:Z,staff:STF};
@@ -798,7 +805,7 @@ async function connect(){
   clearTimeout(esT);if(ES){ES.close();ES=null}
   let t;try{t=await auTok()}catch(e){setStore('로그인하지 못했어요. 인터넷 연결을 확인하세요.',true);esT=setTimeout(connect,5000);return}
   ES=new EventSource(`${BASE}/core.json?auth=${encodeURIComponent(t)}`);
-  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);evMark(parts(d.path).join('/'));setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false)});
+  ES.addEventListener('put',e=>{const d=JSON.parse(e.data);evMark(parts(d.path).join('/'));setAt(parts(d.path),d.data);syncAll();setStore('병원 공용 목록 · 다른 기기와 자동 동기화',false);seedNames();askMe(false);qrGo()});
   ES.addEventListener('patch',e=>{const d=JSON.parse(e.data),base=parts(d.path);for(const k in (d.data||{})){const q=base.concat(parts(k));evMark(q.join('/'));setAt(q,d.data[k])}syncAll()});   // 서버 PC가 여러 칸을 한 번에 쓰면 열쇠가 lots/…/qty 처럼 길게 와요
   ES.addEventListener('auth_revoked',()=>{AU.tok=null;connect()});
   ES.addEventListener('cancel',()=>setStore(BADROOM,true));
@@ -954,7 +961,10 @@ let verT=0;
 async function verChk(force){if(!force&&(document.hidden||Date.now()-verT<6e5))return;verT=Date.now();
   try{const r=await fetch(location.href.split(/[?#]/)[0],{method:'HEAD',cache:'no-store'}),n=Date.parse(r.headers.get('last-modified')||''),o=Date.parse(document.lastModified);if(r.ok&&n-o>6e4)$('verBar').hidden=false}catch(e){}}
 $('verBar').onclick=()=>location.reload();setTimeout(verChk,3000);setInterval(verChk,18e5);document.addEventListener('visibilitychange',()=>verChk());
-function initDb(){if(!ROOM){setStore(BADROOM,true);return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs(true)},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
+/* 주소로 받은 QR: 자료를 다 받은 뒤, 다른 창(기기 종류·이름)이 닫히면 그 QR을 찍은 것처럼 해요. 확인 창까지만 뜨고 재고는 단추를 눌러야 바뀌어요 */
+function qrGo(){if(!QRQ)return;if(busyUI()){if(!qrT)qrT=setInterval(qrGo,300);return}
+  clearInterval(qrT);qrT=0;const c=QRQ;QRQ='';setMode('in');if(c.startsWith('KIT-'))setTab('kit');handleRaw(c)}
+function initDb(){if(!ROOM){setStore(BADROOM,true);if(QRQ){QRQ='';ask('처음 한 번은 받은 링크로 열어 주세요','지금 열린 인터넷 앱(사파리·크롬·삼성 인터넷 등)은 아직 병원 주소를 몰라요. 받은 약장 앱 링크를 여기서 한 번 연 다음, QR을 다시 찍어 주세요. 카카오톡에서 링크를 눌렀다면 "다른 브라우저로 열기"로 열어 주세요.',[['확인','pri',()=>{}]],1)}return}setStore('저장소 연결 중…',false);connect();showQ();pump();setInterval(()=>{if(!document.hidden&&tab==='log')fetchLogs(true)},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ES||ES.readyState===2))connect()})}
 
 /* ---------- 계산 ---------- */
 let LIdx=null;
@@ -2221,7 +2231,7 @@ function rpKit(){const R=kitRows(),live=useLive(),ds=[...new Set(R.map(o=>o.dev)
   const row=o=>{const v=perDay(o.u),ld=lastD(o),rec=(LISP[o.k]||{}).min||LISW[o.k];return `<tr><td>${o.p?`<button type="button" class="ln" data-rpid="${esc(o.id)}">${esc(o.p.name)}</button>${o.x.need?'<span class="tag t-ord">주문 필요</span>':o.x.ordd?'<span class="tag t-ordd">주문함</span>':''}`:`<b>${esc(lisLab(o.k))}</b>`}<small>${o.p&&o.p.mk?mkAvg(o.p)?`한 통에 평균 ${mkR(mkAvg(o.p))}번`:'횟수 재는 중':esc([v?`하루 ${v<.05?'0.1개 아래':Math.round(v*10)/10+'개'}`:'',o.p?(o.x.off?'주문 기준 없음':(+o.p.min||0)+'개 이하 주문'):rec?`주문 기준 추천 ${rec}개`:''].filter(Boolean).join(' · '))}</small></td><td class="r"><b>${o.ks.length?o.u.n:'-'}</b></td><td class="r">${o.p?`<b>${esc(o.x.tot)}${o.p.mk?'통':'개'}</b><small>${ld===null?'':ld>99?'99일 넘음':ld+'일분'}</small>`:`<button type="button" class="go" data-rk="${esc(o.k)}">등록</button>`}</td><td class="w r">${o.p?o.p.mk?mkAvg(o.p)?mkR(mkAvg(o.p))+'번':'재는 중':kitPer(o.p)+'개':'-'}</td><td class="w r">${o.x&&o.x.ls.find(l=>days(l.exp)>=0)?esc(short(o.x.ls.find(l=>days(l.exp)>=0).exp)):'-'}</td></tr>`};
   return `<div class="nst${live?' g':''}">${live?`최근 ${rpUse.d}일 동안 자동으로 빠진 개수 기준이에요`:'🧪 자동 차감은 아직 시험 중이에요. 쓴 개수는 12/6~23(18일) 검사 기록 기준이에요'}</div>`+ds.map((d,gi)=>{const g=R.filter(o=>o.dev===d);return `<h3 class="rg">${esc(DEVN[d]||'✋ 직접 세는 키트')} <small>${g.filter(o=>o.p).length}/${g.length} 등록</small></h3><table class="rt${gi?' nh':''}"><thead><tr><th>검사·키트</th><th class="r">쓴 개수</th><th class="r">남은 재고</th><th class="w r">한 박스</th><th class="w r">기한</th></tr></thead><tbody>${g.map(row).join('')}</tbody></table>`}).join('')}
 function rpRule(){const m=CATS.map(c=>[c,spotCats(c)]).filter(x=>x[1].length),T=(h,b)=>`<h3>${h}</h3>${b}`,U=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-  return `<div class="ru">`+T('1. 들어오면 모두 바코드로 입고',U(['약·안약·연고·검사 시약 모두 위쪽 <b>[입고]</b>를 누르고 상자 바코드를 찍어요.','네모난 점무늬(2D) 바코드가 있으면 그걸 찍어요. 기한·제조번호·일련번호가 저절로 들어가요. 줄 바코드만 있으면 기한을 달력에서 골라요.','처음 들어온 것은 이름·기한·한 통 수량이 채워져 나와요. 맞는지 보고 <b>약장 그림에서 둘 칸</b>을 누르면 끝나요. 다음부터는 찍기만 하면 돼요.','바코드가 없는 키트는 자리에 붙인 <b>QR 스티커</b>를 찍고 기한만 골라요(키트 재고조사 화면에서 인쇄).','묶음(10병) 바코드는 처음 한 번 몇 개인지 적어요. 묶음을 찍었으면 안에 든 낱개는 또 찍지 않아요.','향정 약은 이 앱에 넣지 않아요.']))
+  return `<div class="ru">`+T('1. 들어오면 모두 바코드로 입고',U(['약·안약·연고·검사 시약 모두 위쪽 <b>[입고]</b>를 누르고 상자 바코드를 찍어요.','네모난 점무늬(2D) 바코드가 있으면 그걸 찍어요. 기한·제조번호·일련번호가 저절로 들어가요. 줄 바코드만 있으면 기한을 달력에서 골라요.','처음 들어온 것은 이름·기한·한 통 수량이 채워져 나와요. 맞는지 보고 <b>약장 그림에서 둘 칸</b>을 누르면 끝나요. 다음부터는 찍기만 하면 돼요.','바코드가 없는 키트는 자리에 붙인 <b>QR 스티커</b>를 찍고 기한만 골라요. 폰 기본 카메라로 찍어도 앱이 열려요(키트 재고조사 화면에서 인쇄).','묶음(10병) 바코드는 처음 한 번 몇 개인지 적어요. 묶음을 찍었으면 안에 든 낱개는 또 찍지 않아요.','향정 약은 이 앱에 넣지 않아요.']))
   +T('2. 종류마다 세는 법','<table class="rt how"><thead><tr><th>종류</th><th>세는 단위</th><th>쓸 때</th><th>맞출 때</th></tr></thead><tbody>'+[['보통 약','안 뜯은 상자·병','새 상자를 열 때 <b>[개봉]</b> 찍기','<b>재고 확인 필요</b>가 뜰 때만'],['낱알 약','알 (열린 통까지)','처방이 나가면 자동 <small>준비 중</small>','<b>재고 확인 필요</b>가 뜰 때만'],['안약·안연고','병·개','찍지 않아요','안약관리에서 −/+'],['덜어 쓰는 큰 통','통 + 남은 %','찍지 않아요','재고 확인 탭에서 %'],['검사 시약','개·장 (열린 박스까지)','검사 결과가 오면 자동 <small>시험 중</small>','키트 탭의 <b>📋 키트 재고조사</b>, 또는 키트를 눌러 개수 맞추기'],['직접 세는 키트 <small>파보·4Dx·요스틱 등</small>','개 (열린 박스까지)','찍지 않아요','정한 날마다 <b>재고 확인</b> 탭에 떠요'],...(mkIds().length?[['CBC 용액 <small>Diluent·Lyse·Rinse</small>','안 뜯은 통','새 통을 뜯을 때마다 기계 옆 <b>QR</b> 찍기 <small>(또는 키트 탭의 [새 통 뜯음])</small>','들어올 때 남은 통 수를 물어봐요']]:[])].map(r=>`<tr>${r.map((x,i)=>`<td data-l="${['','세는 단위','쓸 때','맞출 때'][i]}"><span>${i?x:'<b>'+x+'</b>'}</span></td>`).join('')}</tr>`).join('')+'</tbody></table>')
   +T('3. 같은 약인지 정하기',U(['이름이 같아도 <b>함량이 다르면 다른 약</b>이에요.','30정·100정처럼 <b>포장만 다르면 같은 약</b>이에요. 바코드만 추가하고 재고는 하나로 모아요.','일련번호로 같은 상자를 두 번 입고·개봉하는 걸 막아요. 일련번호가 없는 줄 바코드는 상자를 구분할 수 없어서 한 번 물어봐요.']))
   +T('4. 분류와 자리',U(['이름을 보고 저절로 분류해요. 틀리면 약 정보의 분류에서 고르면 그게 우선이에요.','새로 들어온 약이 분류되지 않으면 약 분류표 맨 위 <b>미분류</b>에 모여요.','같은 분류는 같은 칸에 모아요. 등록할 때 그 분류가 모인 칸을 추천해요.','어느 목록에서든 <b>약 이름을 누르면</b> 그 자리에서 펼쳐져 약장 위치가 보여요. 개수·자리·주문 기준을 거기서 바로 고쳐요. 자리는 [자리 바꾸기], 개수는 [저장]을 눌러야 바뀌어요.']))+(m.length?'<table class="rt"><thead><tr><th>분류</th><th>주로 있는 칸</th></tr></thead><tbody>'+m.map(([c,l])=>`<tr><td>${esc(c)}</td><td>${esc(SPOT[l[0][0]].l)} <small style="display:inline">(${l[0][1]}종${l.length>1?`, 다른 칸 ${l.slice(1).reduce((a,x)=>a+x[1],0)}종`:''})</small></td></tr>`).join('')+'</tbody></table>':'')

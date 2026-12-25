@@ -11,11 +11,13 @@ const ROOT = path.join(__dirname, '..'), src = fs.readFileSync(path.join(ROOT, '
 const pick = (re, n) => { const m = re.exec(src); if (!m) throw new Error(n + ' 을 index.html 에서 못 찾았어요'); return new Function('return ' + m[1])() };
 const LISN = pick(/const LISN=(\{.*?\});/, 'LISN'), KITM = pick(/const KITM=(\[\[.*?\]\]);/, 'KITM'), MKS = pick(/const MKS=(\[\[.*?\]\]);/, 'MKS'), DEVN = pick(/DEVN=(\{.*?\})/, 'DEVN');
 const kqOf = k => 'KIT-' + String(k).toUpperCase().replace(/[^A-Z0-9]+/g, '-');   // 앱의 kqOf 와 같은 규칙
+/* QR 안에는 앱 주소를 넣어요: 폰 기본 카메라로 찍어도 앱이 열려요. 병원 코드(?r=)는 절대 넣지 않아요. 주소 모양이나 글자를 바꾸면 붙인 스티커가 안 열려요 */
+const APP = 'https://sukjun9-bot.github.io/expiry-app/', url = q => APP + '?qr=' + q;
 const list = () => {
   const o = Object.keys(DEVN), a = Object.keys(LISN).map((k, i) => ({ q: kqOf(k), k, n: LISN[k], s: DEVN[k.split('|')[0]] || '', d: o.indexOf(k.split('|')[0]), i }));
   a.sort((x, y) => x.d - y.d || x.i - y.i);
   /* CBC 는 용액 셋을 따로 재니까 한 장 대신 세 장이에요. 예전에 뽑은 KIT-BC2800-RUN 도 앱이 계속 읽어요(찍으면 어느 용액인지 물어봐요) */
-  a.splice(a.findIndex(x => x.k === 'BC2800|run'), 1, ...MKS.map(([c, n, m]) => ({ q: 'KIT-BC2800-' + c, ms: c, n, s: m + ' · CBC 용액', e: '<strong style="font-size:8pt">새 통 뜯을 때마다 찍기</strong><br>약장 앱 · 들어올 때도 찍어요' })));
+  a.splice(a.findIndex(x => x.k === 'BC2800|run'), 1, ...MKS.map(([c, n, m]) => ({ q: 'KIT-BC2800-' + c, ms: c, n, s: m + ' · CBC 용액', e: '<strong style="font-size:8pt">새 통 뜯을 때마다 찍기</strong><br>폰 카메라로도 돼요' })));
   const m = KITM.map(([n, al, c]) => ({ q: 'KIT-SELF-' + c, n, s: '직접 세는 키트', s2: al })), all = [...a, ...m], per = 21;
   const spare = (per - all.length % per) % per + per;   // 남는 칸 + 한 장 더
   for (let i = 1; i <= spare; i++) all.push({ q: 'STICKER-' + String(i).padStart(2, '0'), n: '', s: '' });
@@ -30,9 +32,9 @@ async function main() {
   let font = ''; try { const d = path.join(path.dirname(require.resolve('@fontsource/noto-sans-kr/package.json')), 'files');
     font = [400, 700, 900].flatMap(w => ['korean', 'latin'].map(z => `@font-face{font-family:K${z};font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(d, `noto-sans-kr-${z}-${w}-normal.woff2`)).toString('base64')})}`)).join('') } catch (e) { console.log('글꼴 꾸러미가 없어 컴퓨터 글꼴로 만들어요') }
   const cell = await Promise.all(L.map(async (x, i) => {
-    const svg = await QR.toString(x.q, { type: 'svg', errorCorrectionLevel: 'Q', margin: 4 }), len = [...x.n].reduce((s, c) => s + (/[가-힣]/.test(c) ? 1.8 : 1), 0), fs1 = len <= 8 ? 17 : len <= 13 ? 13.5 : len <= 19 ? 11.5 : 10;
+    const svg = await QR.toString(url(x.q), { type: 'svg', errorCorrectionLevel: 'M', margin: 4 }), len = [...x.n].reduce((s, c) => s + (/[가-힣]/.test(c) ? 1.8 : 1), 0), fs1 = len <= 8 ? 17 : len <= 13 ? 13.5 : len <= 19 ? 11.5 : 10;
     const c = i % 3, r = Math.floor(i % 21 / 3);
-    return `<div class="c" style="left:${7.21 + c * 66.04}mm;top:${15.15 + r * 38.1}mm">${svg}<div class="t">${x.n ? `<b style="font-size:${fs1}pt">${wrap(x.n)}</b><span>${esc(x.s)}${x.s2 ? '<br>' + esc(x.s2) : ''}</span>` : '<b class="w"></b><b class="w"></b><span>이름을 적고, 처음 찍을 때<br>어떤 것인지 골라 주세요</span>'}<em>${x.e || '약장 앱 [입고]에서 찍기'}</em><i>${x.q}</i></div></div>`;
+    return `<div class="c" style="left:${7.21 + c * 66.04}mm;top:${15.15 + r * 38.1}mm">${svg}<div class="t">${x.n ? `<b style="font-size:${fs1}pt">${wrap(x.n)}</b><span>${esc(x.s)}${x.s2 ? '<br>' + esc(x.s2) : ''}</span>` : '<b class="w"></b><b class="w"></b><span>이름을 적고, 처음 찍을 때<br>어떤 것인지 골라 주세요</span>'}<em>${x.e || '약장 앱 [입고]에서 찍기<br>폰 카메라로도 돼요'}</em><i>${x.q}</i></div></div>`;
   }));
   const pages = []; for (let i = 0; i < cell.length; i += 21) pages.push(`<section>${cell.slice(i, i + 21).join('')}<p>${i / 21 + 1} / ${Math.ceil(cell.length / 21)} · 약장 앱 키트 QR 스티커 · 실제 크기(100%)로 인쇄 · ${only ? '한 벌은 기계 옆에, 한 벌은 보관 자리에 붙여요' : '자리(선반·보관함)에 한 장만 붙이면 돼요'}</p></section>`);
   const html = `<!doctype html><meta charset="utf-8"><style>${font}@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Klatin,Kkorean,"Noto Sans KR","Malgun Gothic",sans-serif;color:#000}
@@ -44,4 +46,4 @@ section{position:relative;width:210mm;height:297mm;overflow:hidden;break-after:p
   const out = process.argv[2] || path.join(ROOT, 'kit-qr.pdf'); await p.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true }); await b.close();
   console.log(`${out} · 스티커 ${L.length}장(키트 ${L.filter(x => x.n).length} + 빈 것 ${L.filter(x => !x.n).length}) · ${pages.length}쪽 · ${Math.round(fs.statSync(out).size / 1024)}KB`);
 }
-if (require.main === module) main().catch(e => { console.error(e); process.exit(1) }); else module.exports = { list };
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1) }); else module.exports = { list, url };
