@@ -10,7 +10,7 @@ def pd():
     add('dp','가바펜틴캡슐 100mg',245,700,pill=True,per=100,unit='알',min=50);add('ds','소론도정 5mg',2,120,solo=True,chkDays=7);add('dl','락툴로오스시럽 1L',2,370,solo=True,lvl=True,pct=40,lvlMin=25)
     for i,(n,k,q,m) in enumerate([('BUN 슬라이드','NX700|BUN-PS',61,36),('CREA 슬라이드','NX700|CRE-PS',12,31),('fPL(고양이 췌장염) 키트','ANIKO|feline_fPL',6,4)]):add('k%d'%i,n,q,300,kit=True,unit='개',per=24,min=m,lis={k:1})
     add('kg','i-Smart 혈액가스·전해질 키트',143,200,kit=True,unit='개',per=100,min=100,packDays=21,openAt=now-9*DAY,lis={'ISMART|run':1});add('m0','파보',11,260,kit=True,unit='개',per=10,min=5,solo=True,chkDays=7,chk=now-9*DAY,alias='CPV Ag')
-    add('c0','CBC 희석액',2,500,kit=True,unit='통',per=1,min=0,mk='BC2800|run',mt=now-20*DAY,mn=10,mq=3,mh={'h1':{'a':now-76*DAY,'b':now-20*DAY,'m':-160,'e':10,'q':4,'l':0}})
+    add('c0','CBC Diluent(희석액)',2,500,ms='DILUENT',kit=True,unit='통',per=1,min=0,mk='BC2800|run',mt=now-20*DAY,mn=10,mq=3,mh={'h1':{'a':now-76*DAY,'b':now-20*DAY,'m':-160,'e':10,'q':4,'l':0}})
     for i,(n,g,q,m) in enumerate([('쿠아론 점안액','drop',3,2),('브로낙 점안액','drop',2,2),('오큐프록스 점안액','drop',9,10),('맥시트롤 점안액','drop',7,5),('잘라탄 점안액','cold',1,2),('포러스 안연고','oint',2,5)]):add('e%d'%i,n,q,200,eye=g,min=m,unit='병')
     return {'core':{'products':P,'lots':L,'kitunk':{'BC2800|run':{'n':58,'t':now},'NX700|LDH-PS':{'n':1,'t':now}},'rxunk':{'Rebamipide 100mg':{'n':3,'t':now}}},'logs':{}}
 # 화면 밖으로 나간 것(옆으로 미는 칸 안은 빼고)과, 단추 안에서 잘린 글자
@@ -33,6 +33,8 @@ for w,h in ((360,740),(320,640),(412,915)):
     for t in ('list','order','kit','eye','chk','map','log'):tab(t);x=a.js(BAD);bad.update({t:x} if x else {})
     tab('list');pg.locator('#list .it').nth(1).click();pg.wait_for_timeout(80);x=a.js(BAD);bad.update({'펼친 약':x} if x else {})
     tab('kit');pg.click('[data-kcgo]');pg.wait_for_timeout(80);x=a.js(BAD);bad.update({'재고조사':x} if x else {});pg.click('#kcX')
+    a.ext('PATCH','core/products/c0',{'mn':-90});pg.wait_for_timeout(100);x=a.js(BAD);y=a.js("()=>{const b=[...document.querySelectorAll('.mkc .go button')];return b.length===4&&new Set(b.map(e=>Math.round(e.getBoundingClientRect().top))).size===1}");ck('  CBC 카드: 주문할 때 단추 네 개가 한 줄',y and not x and '지금 주문하세요' in tx('list'),(x,pg.locator('.mkc').inner_text()))
+    pg.click('#list [data-mkgo]');pg.wait_for_timeout(80);x=a.js(BAD);y=a.js("()=>[...document.querySelectorAll('#mRows .mr')].map(r=>Math.round(r.getBoundingClientRect().height))");ck('  CBC 시작 창: 용액마다 한 줄',y and max(y)<60 and not x,(x,y));off();pg.click('[data-mkv]');pg.wait_for_timeout(80);x=a.js(BAD);bad.update({'CBC 기록':x} if x else {});a.js("()=>{document.getElementById('nmBox').hidden=true}")
     pg.click('#rpBtn')
     for t in ('drug','kit','rule'):pg.click(f'[data-rp={t}]');pg.wait_for_timeout(60);x=a.js(BAD);bad.update({'정리표 '+t:x} if x else {})
     pg.click('#rpX');tab('order');pg.click('#ordMk');x=a.js(BAD);bad.update({'주문서':x} if x else {});off()
