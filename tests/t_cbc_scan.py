@@ -16,6 +16,6 @@ a.scan('KIT-BC2800-RUN');ck('  예전에 뽑은 CBC 한 장: 어느 용액인지
 t=tx('list');ck('키트 탭: 따로 모이고 다른 키트는 그대로','CBC 용액 결과가 나온 검사만' in t.replace('\n',' ') and 'BUN 슬라이드' in t and '저절로 빠져요' in t and pg.locator('[data-mkit="BC2800|run"]').count()==0,t[:500])
 pg.click(f'.mkc [data-opx="{pid(H)}"]');ck('  누르면 펼쳐져 자리·개수를 고침',pg.locator('#list .op').count()==1 and '안 뜯은 통' in pg.inner_text('#list .op'),pg.locator('#list .op').count());pg.click('#list .op [data-opd]');ck('  자세히: 헷갈리는 칸은 안 보임',on('pSheet') and pg.is_hidden('#pHowB') and pg.is_hidden('#pKitBox'));pg.click('#pOk');a.idle();ck('  저장해도 재던 것은 그대로',pr(H)['mn']==n0 and pr(H)['mk']==K and pr(H)['per']==1,pr(H))
 a.js("()=>window.__t.openP('pKit',null)");ck('  다른 키트의 창은 예전 그대로',pg.is_visible('#pHowB') and pg.is_visible('#pKitBox'));pg.click('#pf [data-close]');tab()
-pg.click('[data-kcgo]');t=tx('kcB').replace('\n',' ');ck('재고조사: 재는 용액은 빠지고 안내만','CBC · BC-2800' not in t and 'CBC 용액 2종은' in t and H not in t and '저절로 빠지는 키트 30종' in t,t[:500]);pg.click('#kcX')
+pg.click('[data-kcgo]');t=tx('kcB').replace('\n',' ');ck('재고조사: 재는 용액은 빠지고 안내만','CBC · BC-2800' not in t and 'CBC 용액 2종은' in t and H not in t and '저절로 빠지는 키트 29종' in t,t[:500]);pg.click('#kcX')
 a.js("()=>document.querySelectorAll('button').forEach(b=>/정리표/.test(b.textContent)&&b.click())");pg.wait_for_timeout(100);pg.click('[data-rp=kit]');pg.wait_for_timeout(100);t=tx('rpB').replace('\n',' ');ck('정리표에도 통으로 나옴',H in t and '1통' in t and '30번' in t,t[-700:]);pg.click('[data-rp=rule]');ck('  직원 규칙에 한 줄','CBC 용액' in tx('rpB'))
 end()

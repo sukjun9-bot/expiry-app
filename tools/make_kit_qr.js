@@ -23,8 +23,8 @@ const list = () => {
   for (let i = 1; i <= spare; i++) all.push({ q: 'STICKER-' + String(i).padStart(2, '0'), n: '', s: '' });
   return all;
 };
-/* 줄은 띄어쓰기·가운뎃점 뒤·괄호 앞에서만 바꿔요 */
-const wrap = n => n.split(/\s+/).map(w => w.split(/(?<=·)|(?=\()/).map(t => `<u>${esc(t)}</u>`).join('<wbr>')).join(' ');
+/* 줄은 띄어쓰기·가운뎃점 뒤(괄호 안은 빼고)·괄호 앞에서만 바꿔요 */
+const wrap = n => n.split(/\s+/).map(w => w.split(/(?<=·)(?![^(]*\))|(?=\()/).map(t => `<u>${esc(t)}</u>`).join('<wbr>')).join(' ');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 async function main() {
   const QR = require('qrcode'), { chromium } = require('playwright');

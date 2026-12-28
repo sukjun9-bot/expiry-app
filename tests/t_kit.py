@@ -15,7 +15,7 @@ pid=lambda n:next((k for k,v in C()['products'].items() if v['name']==n),None)
 qty=lambda n:sum(l['qty'] for l in C()['lots'].values() if l['pid']==pid(n))
 def save():pg.click('#kcOk');a.idle(9000)
 # --- 열기 ---
-opn();t=tx('kcB');ck('키트 탭 단추 → 재고조사 화면',pg.is_visible('#kcBox') and '저절로 빠지는 키트 31종' in t.replace('\n',' ') and '직접 세는 키트 28종' in t.replace('\n',' '),t[:600])
+opn();t=tx('kcB');ck('키트 탭 단추 → 재고조사 화면',pg.is_visible('#kcBox') and '저절로 빠지는 키트 30종' in t.replace('\n',' ') and '직접 세는 키트 28종' in t.replace('\n',' '),t[:600])
 ck('  장비별로 묶임, 시트와 같은 이름',all(x in t for x in ('혈청화학 · NX700','혈액가스 · i-Smart','CBC · BC-2800','호르몬 · AU10V','신속 키트 · AniKo','Na·K·Cl','코르티솔','파보·코로나 콤보','눈물량 검사')))
 ck('  이미 있는 키트는 지금 개수가 회색으로, 한 박스 수·주문 기준은 채워짐',row('BUN 슬라이드').locator('[data-kf=per]').input_value()=='24' and row('BUN 슬라이드').locator('[data-kf=min]').input_value()=='10' and row('BUN 슬라이드').locator('[data-kf=one]').get_attribute('placeholder')=='5' and '지금 5개' in row('BUN 슬라이드').inner_text())
 ck('  새 키트의 주문 기준은 가장 바쁜 한 주 사용량',row('CREA').locator('[data-kf=min]').input_value()=='31' and row('i-Smart 혈액가스·전해질').locator('[data-kf=per]').input_value()=='100')
@@ -49,7 +49,7 @@ fill('피부·귀 도말·FNA',one=70);save();row('피부·귀 도말·FNA').loc
 # --- 등록된 것만 보기 ---
 pg.click('[data-kcgo]');pg.click('[data-kcr="1"]');n=pg.locator('#kcB .kn b').all_inner_texts();ck('두 번째부터는 등록된 것만 보고 셀 수 있음',len(n)==len([1 for v in C()['products'].values() if v.get('kit')]) and '코로나' not in n and '파보' in n,n);pg.click('[data-kcr=""]');ck('  다시 전체',pg.locator('#kcB .kr').count()>50);pg.click('#kcX')
 # --- 혈액가스 ---
-opn();o=now-3*DAY;fill('i-Smart 혈액가스·전해질',box=1,one=40,exp='2912',od=MD(o));save();p=prod('i-Smart 혈액가스·전해질 키트');ck('혈액가스: 21일 팩, 연 날짜부터',p and p['packDays']==21 and abs(p['openAt']-o)<DAY and p['per']==100 and p['min']==100 and qty('i-Smart 혈액가스·전해질 키트')==140,p);pg.click('#kcX');ck('  키트 탭에 열린 팩 며칠째','열린 팩 4일째/21일 · 열린 팩 남은 40개' in tx('list'),tx('list')[:500])
+opn();o=now-3*DAY;fill('i-Smart 혈액가스·전해질',box=1,one=40,exp='2912',od=MD(o));save();p=prod('i-Smart 혈액가스·전해질 키트');ck('혈액가스: 21일 팩, 연 날짜부터',p and p['packDays']==21 and abs(p['openAt']-o)<DAY and p['per']==100 and p['min']==100 and qty('i-Smart 혈액가스·전해질 키트')==140,p);pg.click('#kcX');x=time.localtime(o/1000);x=int((time.time()-time.mktime((x.tm_year,x.tm_mon,x.tm_mday,12,0,0,0,0,-1)))//86400)+1;ck('  키트 탭에 열린 팩 며칠째(적은 날 낮 12시부터 셈)',x in (3,4) and f'열린 팩 {x}일째/21일 · 열린 팩 남은 40개' in tx('list'),tx('list')[:500])
 # --- 적다 말기 ---
 opn();fill('CREA',per=50,box=2);pg.wait_for_timeout(350);pg.click('#kcX');ck('저장 안 하고 닫으면 알려 줌','1종은 아직 저장하지 않았어요' in tx('toastT'));a.open();a.js("()=>window.__t.setTab('kit')");pg.wait_for_timeout(100);pg.click('[data-kcgo]');ck('  새로고침해도 적던 숫자가 남아 있음',row('CREA').locator('[data-kf=box]').input_value()=='2' and '아까 적다 만' in tx('kcB') and len(C()['products'])==5)
 # --- 인터넷이 느릴 때 ---
@@ -74,7 +74,7 @@ start('in',d);a.scan(f'01{X}1729123110PV1{GS}21SPV0000001',900);pg.click('#dpX')
 # --- 바코드 없는 키트용 QR 스티커 ---
 QL=json.loads(subprocess.check_output(['node','-e','console.log(JSON.stringify(require(process.argv[1]).list()))',ROOT+'/tools/make_kit_qr.js']));K=[x for x in QL if x['n']]
 d=data();d['core']['products']={f'k{i}':{'name':'이름 바꾼 키트 %d'%i if x.get('k') or x.get('ms') else x['n']+(' 키트' if i%2 else ''),'kit':True,'per':10,'unit':'개','min':0,'noOrd':True,**({'lis':{x['k']:1}} if x.get('k') else {'ms':x['ms'],'mk':'BC2800|run','mt':now,'mq':5} if x.get('ms') else {'solo':True,'chk':now})} for i,x in enumerate(K)};d['core']['lots']={f'l{i}':{'pid':f'k{i}','exp':'2029-12-31','lot':'','qty':5} for i in range(len(K))}
-start('in',d);r=a.js("L=>L.map(q=>(window.__t.findCode(q)||{}).pid)",[x['q'] for x in K]);ck('QR 스티커 61종: 이어 주지 않아도 앱이 맞는 키트를 찾음(이름을 바꿔도 검사 항목·용액으로)',len(K)==61 and [x['n'] for x in K if x.get('ms')]==['Diluent','Lyse','Rinse'] and r==[f'k{i}' for i in range(61)] and len({x['q'] for x in QL})==len(QL),[(x['q'],y) for x,y in zip(K,r) if y is None][:5]);ck('  빈 스티커는 아무 키트도 아님',a.js("()=>window.__t.findCode('STICKER-01')") is None)
+start('in',d);r=a.js("L=>L.map(q=>(window.__t.findCode(q)||{}).pid)",[x['q'] for x in K]);ck('QR 스티커 60종: 이어 주지 않아도 앱이 맞는 키트를 찾음(이름을 바꿔도 검사 항목·용액으로)',len(K)==60 and [x['n'] for x in K if x.get('ms')]==['Diluent','Lyse','Rinse'] and r==[f'k{i}' for i in range(60)] and len({x['q'] for x in QL})==len(QL),[(x['q'],y) for x,y in zip(K,r) if y is None][:5]);ck('  빈 스티커는 아무 키트도 아님',a.js("()=>window.__t.findCode('STICKER-01')") is None)
 UL=json.loads(subprocess.check_output(['node','-e','const m=require(process.argv[1]);console.log(JSON.stringify(m.list().map(x=>[x.q,m.url(x.q)])))',ROOT+'/tools/make_kit_qr.js']));ck('  스티커 안의 주소(폰 카메라용)를 앱이 글자로 되돌림 · 주소에 qr 말고 없음(병원 코드 안 넣음)',all(u.split('?',1)[1]=='qr='+q for q,u in UL) and a.js("u=>u.map(x=>(window.__t.readCode(x)||{}).gtin)",[u for q,u in UL])==[q for q,u in UL],UL[:2])
 a.scan('KIT-SELF-CPV');k=r[[x['q'] for x in K].index('KIT-SELF-CPV')];ck('  찍으면 그 키트의 입고 창',on('iSheet') and '파보' in tx('iTitle') and pg.input_value('#iPer')=='10',tx('iTitle'));pg.click('#iChips button');pg.fill('#iQty','2');pg.click('#inf button[type=submit]');a.idle();ck('  2박스 입고(5 → 25)',sum(l['qty'] for l in C()['lots'].values() if l['pid']==k)==25)
 a.scan('kit-self-cpv');ck('  이어서 또 찍어도 "같은 상자" 경고 없이 입고 창',on('iSheet') and not on('ask'));pg.click('#iSheet [data-close]')
