@@ -222,6 +222,8 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 .ec .es b{min-width:30px;text-align:center;font-size:20px;font-weight:900}
 .ec .ei{display:flex;align-items:center;gap:4px}
 .ec .eo{flex:none;width:auto;min-height:20px;height:20px;padding:0 6px;font-size:10px;border-radius:10px}
+.lgT{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:4px 0}
+.lgT button{border:0;background:transparent;font-weight:700;min-height:42px}.lgT button[aria-pressed=true]{background:var(--acc);color:#fff}
 .lg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .lg b{font-weight:700}.lg small{display:block;color:var(--mut);font-size:13px}
 .lg.done{opacity:.5}.lg.done b{text-decoration:line-through}
@@ -777,7 +779,8 @@ async function pump(){
 }
 addEventListener('online',pump);setInterval(()=>{if(Q.length)pump();showQ()},5000);
 const clean=o=>JSON.parse(JSON.stringify(o));
-function put(col,id,o){LIdx=null;MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
+function put(col,id,o){if(col==='logs'&&o.type!=='scan'&&!o.undone)lgKind=P[o.pid]?.kit?'kit':'drug';   // 방금 남긴 기록이 보이는 쪽으로
+  LIdx=null;MAP[col][id]=o;enq('PUT',pathOf(col,id),clean(o))}
 /* 약품 일부 칸만 바꿔 보내기(null = 지우기). 다른 사람이 바꾼 다른 칸을 덮어쓰지 않아요 */
 function patchP(pid,f){const p=MAP.products[pid];if(!p||!p.name)return;const b={};
   for(const k in f){if(f[k]===null||f[k]===undefined){delete p[k];b[k]=null}else{p[k]=f[k];b[k]=f[k]}}
@@ -949,7 +952,7 @@ $('toolBtn').onclick=()=>{const h=$('toolBox').hidden;$('toolBox').hidden=!h;$('
 $('meBtn').onclick=()=>askMe(true);$('meBtn').textContent=meLabel();applyScan();
 /* 기록 열쇠는 앱이 쓴 것(g+소문자)과 서버 PC가 쓴 것(gR… 처방 자동 · gL… LIS 자동)의 줄 세우는 순서가 달라요. 마지막 200개만 받으면 앱 기록이 200개를 넘는 순간 자동 기록이 안 보였어요.
    세 갈래로 나눠 받고, 처음 한 번만 넉넉히 받은 뒤에는 새로 생긴 것만 받아요(탭을 켜 두면 하루 수백 MB 쓰던 것) */
-const LGR=[['ga','gz\uf8ff',150],['gR','gR\uf8ff',60],['gL','gL\uf8ff',60]];let lgBusy=false,lgFull=0;
+const LGR=[['ga','gz\uf8ff',300],['gR','gR\uf8ff',60],['gL','gL\uf8ff',200]];let lgBusy=false,lgFull=0;
 async function fetchLogs(more){
   if(lgBusy)return;lgBusy=true;const j=x=>encodeURIComponent(JSON.stringify(x));let ch=false;
   try{const full=!more||Date.now()-lgFull>6e5;if(full)lgFull=Date.now();
@@ -1312,14 +1315,18 @@ function cardAct(e){const sp=e.target.closest('.oe [data-spot]');if(sp){opMove(s
   if(opId===id)opSet('');delete ckT[id];const r=setCount(id,n),y=stat(id);render();
   toast(`${p.name} 확인했어요${r.d?` · ${qTxt(p,x.tot)} → ${qTxt(p,n)}`:''}${y.need?' · 주문 필요에 올렸어요':''}`,r.d?r.grp:null);return true}
 const TY={in:['입고','k-in'],open:['개봉','k-open'],adj:['실사 조정','k-adj'],dis:['폐기','k-dis'],conv:['단위 변경','k-adj'],merge:['약 합치기','k-adj']};
+/* 기록은 약과 검사 키트를 나눠 봐요(2026-12-29 원장님). 지운 키트의 자동 차감 기록도 키트 쪽에 둬요 */
+let lgKind='drug';
+const isKitLog=g=>P[g.pid]?!!P[g.pid].kit:g.by==='LIS 자동'||/(키트|슬라이드)$/.test(g.name||'');   // 지운 키트는 이름으로
 async function renderLog(){
-  const rows=Object.entries(G).filter(([id,g])=>g&&g.t&&g.type!=='scan'&&!(g.by===RXBY&&g.grp!==id&&G[g.grp])).sort((a,b)=>b[1].t-a[1].t).slice(0,200);
+  const rows=Object.entries(G).filter(([id,g])=>g&&g.t&&g.type!=='scan'&&!(g.by===RXBY&&g.grp!==id&&G[g.grp])&&isKitLog(g)===(lgKind==='kit')).sort((a,b)=>b[1].t-a[1].t).slice(0,300);
+  const seg=`<div class="lgT">${[['drug','💊 약'],['kit','🧪 검사 키트']].map(([k,l])=>`<button type="button" data-lgk="${k}" aria-pressed="${k===lgKind}">${l}</button>`).join('')}</div>`;
   const ids=[...new Set(rows.flatMap(([,g])=>[g.by,g.undoneBy]).filter(id=>id&&!(id in NAMES)&&!/ 자동$/.test(id)))];
   const nm=id=>id?(NAMES[id]||id):'';
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
-  $('list').innerHTML=rows.length?rows.map(([id,g0])=>{const rx=g0.by===RXBY,ks=rx?rxLogs(id):[],g=ks.length>1?{...g0,d:ks.reduce((s,k)=>s+(+G[k].d||0),0)}:g0,[lab,k]=rx?['처방','k-open']:TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'||g.type==='conv'?`${g.from}→${g.to}`:g.type==='merge'?'':g.type==='open'&&!g.d?(g.rxU?'':'새 통'):(g.d>0?'+':'')+g.d;
+  $('list').innerHTML=seg+(rows.length?rows.map(([id,g0])=>{const rx=g0.by===RXBY,ks=rx?rxLogs(id):[],g=ks.length>1?{...g0,d:ks.reduce((s,k)=>s+(+G[k].d||0),0)}:g0,[lab,k]=rx?['처방','k-open']:TY[g.type]||[g.type,''];const auto=/ 자동$/.test(g.by||'');const amt=g.type==='adj'||g.type==='dis'||g.type==='conv'?`${g.from}→${g.to}`:g.type==='merge'?'':g.type==='open'&&!g.d?(g.rxU?'':'새 통'):(g.d>0?'+':'')+g.d;
     return `<div class="lg${g.undone?' done':''}"><div><b class="${k}">${esc(lab)} ${esc(amt)}</b> ${esc(g.name)}<small>${fmt(g.t)}${g.exp?' · 기한 '+esc(short(g.exp))+(ks.length>1?` 외 ${ks.length-1}`:''):''}${g.lt?' · 로트 '+esc(g.lt):''}${auto?' · '+(g.by==='처방 자동'?'💊 ':'')+esc(g.by):nm(g.by)?' · '+esc(nm(g.by)):''}${g.rxU?' · 처방 '+esc(+(g.rxU/100).toFixed(2))+'알':''}${+g.rxS>0?` · <b style="color:var(--red)">재고가 모자라 ${esc(g.rxS)}알은 못 뺐어요</b>`:''}${g.undone?' · 취소됨'+(nm(g.undoneBy)?'('+esc(nm(g.undoneBy))+')':''):''}</small></div>${g.undone||g.type==='conv'||g.type==='merge'?'':`<button data-undo="${esc(id)}">취소</button>`}</div>`}).join('')
-    :'<div class="empty">아직 기록이 없습니다.</div>';
+    :`<div class="empty">최근 기록 중에는 ${lgKind==='kit'?'검사 키트':'약'} 기록이 없어요.</div>`);
   if(ids.length&&user?.profiles){ids.forEach(i=>NAMES[i]='');try{const ps=await user.profiles(ids);ids.forEach(i=>NAMES[i]=ps?.[i]?.name||'');if(tab==='log')renderLog()}catch{}}
 }
 
@@ -2125,7 +2132,7 @@ $('scanForm').addEventListener('submit',e=>{e.preventDefault();handleRaw($('scan
 $('manualBtn').addEventListener('click',()=>openP(null,null));
 $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 $('band').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f==='ck'){tab==='chk'?setTab('list'):ckGo();return}filter=filter===b.dataset.f?'':b.dataset.f;document.querySelectorAll('#band button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));if(tab!=='list')setTab('list');else render()});
-function setTab(t){tab=t;eyeImp=null;ckAll=false;opSet('');document.querySelector('#band [data-f=ck]').setAttribute('aria-pressed',t==='chk');if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',on);if(on){const T=$('tabs');T.scrollLeft=b.offsetLeft-T.offsetLeft-(T.clientWidth-b.offsetWidth)/2}});render()}
+function setTab(t){if(t==='log'&&tab==='kit')lgKind='kit';tab=t;eyeImp=null;ckAll=false;opSet('');document.querySelector('#band [data-f=ck]').setAttribute('aria-pressed',t==='chk');if(t==='log')fetchLogs();document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',on);if(on){const T=$('tabs');T.scrollLeft=b.offsetLeft-T.offsetLeft-(T.clientWidth-b.offsetWidth)/2}});render()}
 const ckGo=()=>{setTab('chk');$('ckBox').scrollIntoView({block:'start',behavior:'smooth'})};
 /* 휴대폰에서는 탭이 위에 붙어 있어요: 한참 내려간 채로 탭을 바꾸면 새 목록의 처음부터 보이게 */
 const tabH=()=>getComputedStyle($('tabs')).position==='sticky'?$('tabs').offsetHeight:0;
@@ -2133,6 +2140,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 let qT=0;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,150)});
 $('mapBox').addEventListener('click',e=>{const mc=e.target.closest('[data-mc]');if(mc){mapCat=mapCat===mc.dataset.mc?'':mc.dataset.mc;mapSel='';render();return}if(e.target.closest('#zAdd'))return openZone(null);const ze=e.target.closest('[data-zedit]');if(ze)return openZone(ze.dataset.zedit);const b=e.target.closest('[data-spot]');if(!b)return;mapSel=mapSel===b.dataset.spot?'':b.dataset.spot;render()});
 ['list','ckBox'].forEach(i=>$(i).addEventListener('click',e=>{if(cardAct(e))return;
+  const lk=e.target.closest('[data-lgk]');if(lk){lgKind=lk.dataset.lgk;render();return}
   const u=e.target.closest('[data-undo]');if(u){const g=G[u.dataset.undo];if(g.by===RXBY){const r=rxBack(g.grp||u.dataset.undo),p=P[g.pid];if(!r||!p){undoLog(u.dataset.undo);return}const t=total(g.pid);
     ask('이 처방 차감을 취소할까요?',`${g.name} · 처방 ${+((+g.rxU||0)/100).toFixed(2)}알. 지금 ${t}${un(p)} → ${t+r.n}${un(p)}${jo(un(p),'이','가')} 돼요.${+p.chk>+g.t?' 이 처방이 나간 뒤에 개수를 맞춘 적이 있어요. 그때 센 개수에 이미 들어 있으면 취소하지 마세요.':''}`,[['차감 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
     ask('이 기록을 취소할까요?',`${(TY[g.type]||[''])[0]} ${g.name} (${g.exp}) — 수량이 원래대로 돌아갑니다.`,[['기록 취소','pri',()=>{undoLog(u.dataset.undo);render();say('취소했습니다')}]]);return}
