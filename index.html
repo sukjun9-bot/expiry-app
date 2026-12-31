@@ -1929,6 +1929,24 @@ function alarmFx(soft){
 function dupAlert(name){alarmFx();ask('⚠ 이미 입고한 같은 상자예요',`${name} — 이 상자는 이미 등록되어 있어서 추가하지 않았어요.`,[['확인','pri',()=>{}]],1)}
 function closeAll(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));if($('msg').dataset.tmp)say('');grab()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
+/* ---------- 뒤로 가기 ---------- (2026-12-31 원장님: 한 번에 꺼지면 불편)
+   열린 창이 있으면 맨 위 창만 닫고, 없으면 "한 번 더 누르면 꺼져요"를 보여 준 다음 두 번째에 꺼져요.
+   방문 기록에 빈 칸 둘을 쌓아 두고(state.bk 1·2) 하나씩 써요. 크롬·삼성 인터넷은 화면을 만진 적이 없으면 이 칸을 건너뛰어서, 누를 때마다 다시 채워요 */
+let bkN=+(history.state||{}).bk||0;
+const bkArm=()=>{while(bkN<2)history.pushState({bk:++bkN},'')};
+function bkClose(){const on=i=>$(i).classList.contains('on');
+  if(!$('nmBox').hidden){if(!lsg('exp-dev'))return false;$('nmBox').hidden=true;render();return true}   // 처음 쓰는 기기의 물음은 건너뛰지 않게
+  for(const i of ['dpS','ask','nSheet'])if(on(i)){$(i).classList.remove('on');return true}
+  if(document.querySelector('.sheet.on')){closeAll();return true}
+  if(!$('camBox').hidden){camOff();return true}
+  if(!$('kcBox').hidden){kcClose();return true}
+  if(!$('rpBox').hidden){$('rpBox').hidden=true;return true}
+  return false}
+document.addEventListener('click',bkArm,true);   // 글쇠는 빼요: PC의 Alt+← 가 스스로 칸을 다시 채워 영영 안 꺼져요
+addEventListener('popstate',e=>{const n=+(e.state||{}).bk||0,back=n<bkN;bkN=n;if(!back)return;
+  if(bkClose())return;
+  if(n){history.back();return}   // 남은 빈 칸을 마저 비워야 다음 뒤로 가기에 꺼져요
+  toast('뒤로 가기를 한 번 더 누르면 꺼져요');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),2500)});
 document.querySelectorAll('.sheet:not(#dpS):not(#oSheet)').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeAll()}));
 
 /* ---------- 개수 표시·맞추기 ---------- */
