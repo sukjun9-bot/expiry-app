@@ -96,6 +96,7 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
   <button id="numBtn" type="button" class="ns">🔢 바코드 번호 직접 적기<small>카메라로 안 읽힐 때 숫자를 눌러 적어요</small></button>
   <button id="scBtn" type="button"></button>
   <button id="perBtn" type="button">💊 한 통 수량 채우기<small>처방 차감에 쓰는 "한 통에 몇 알"을 한꺼번에 적어요</small></button>
+  <button id="pchBtn" type="button">🔍 정수 점검<small>약마다 한 통에 몇 정인지, 빠지거나 틀린 것을 찾아요</small></button>
   <button id="dupBtn" type="button">🔁 같은 약 두 번 등록된 것 찾기<small>포장이 달라 따로 등록된 약을 하나로 합쳐요</small></button>
   <button id="rcnBtn" type="button">🔎 최근 찍은 바코드 보기<small>바코드가 이상하게 읽힐 때 원문을 확인해요</small></button>
   <button id="shBtn" type="button">📤 구글 시트로 보내기<small>약 분류표와 검사 시약표를 시트 두 장으로 보내요</small></button>
@@ -2321,6 +2322,23 @@ function perView(){const ids=Object.keys(P).filter(k=>!P[k].kit&&!P[k].eye&&!P[k
   fetch('codes/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(m&&m.qty)find.hidden=false}).catch(()=>{});
   toolEnd(PN,find,toolB('저장','pri',()=>{let c=0;g.querySelectorAll('input').forEach(e=>{const n=Math.floor(+e.value)||0,k=e.dataset.k;if(n>0&&P[k]){patchP(k,{per:n});if(P[k].gtin)addCode(k,P[k].gtin,{per:n});c++}});$('nmBox').hidden=true;render();say(`한 통 수량 ${c}종을 저장했어요`)}))}
 $('perBtn').onclick=perView;
+/* 정수 점검: 적힌 한 통 수량을 바코드마다 표준코드(심평원) 숫자와 맞춰 봐요. 보기만 하고 아무것도 안 바꿔요
+   bad 표준코드와 다름 · none 숫자 없음 · hand 숫자는 있는데 맞춰 볼 표준코드가 없음(동물약·바코드 없음) · ok 같음 · skip 표준코드에 정·캡슐이 아니라고 나온 약 */
+async function perChk(tick){const ids=Object.keys(P).filter(k=>!P[k].kit&&!P[k].eye&&!P[k].lvl),out=[];let i=0;
+  for(const id of ids){const p=P[id];tick&&tick(++i,ids.length);let bad='',ok=0,std=0,not=0,net=0;
+    for(const k of codeKeys(p)){const g=cKey(p.gtin)===k?p.gtin:k,c=codeInf(p,g)||{};if(+c.n>1)continue;const r=await lookup(g);if(r===undefined){net=1;continue}if(!r)continue;if(!r.per){not=1;continue}std=std||r.per;
+      const n=+c.per>0?+c.per:+p.per>0?+p.per:0;if(n>1||(n===1&&p.pill)){if(n===r.per)ok++;else bad=bad||`적힌 것 ${n}정 · 표준코드 ${r.per}정${codeKeys(p).length>1?` (${g.slice(-5)}로 끝나는 바코드)`:''}`}}
+    const n=perOf(p);out.push({id,rx:rxOf(p).length>0,n,t:bad?'bad':!n?not&&!std?'skip':'none':ok?'ok':'hand',why:bad||(!n?std?`표준코드로는 ${std}정`:net?'표준코드를 못 받았어요':'통을 보고 적어 주세요':`${n}정${net?' · 표준코드를 못 받았어요':''}`)})}
+  const nm=o=>String(P[o.id].name);return out.sort((a,b)=>b.rx-a.rx||nm(a).localeCompare(nm(b),'ko'))}
+const PCG=[['bad','❌ 숫자가 달라요'],['none','❓ 숫자가 없어요'],['hand','👀 통과 한 번 맞춰 봐 주세요 (표준코드에 없음)'],['ok','✅ 표준코드와 같아요'],['skip','➖ 정·캡슐이 아닌 약']];
+async function perChkView(){const PN=toolPN('정수 점검','표준코드와 맞춰 보는 중…'),sub=PN.querySelector('p'),R=(await perChk((i,n)=>{sub.textContent=`표준코드와 맞춰 보는 중 ${i}/${n}`})).filter(o=>P[o.id]);if(!PN.isConnected)return;
+  const G=PCG.map(([k,t])=>[k,t,R.filter(o=>o.t===k)]),n=Object.fromEntries(G.map(([k,,l])=>[k,l.length])),rx0=R.filter(o=>o.rx&&!P[o.id].pill),line=o=>`${P[o.id].name}${o.rx?' 💊':''}`;
+  sub.textContent=`${R.length}종 가운데 다른 것 ${n.bad}종, 없는 것 ${n.none}종, 통을 봐야 하는 것 ${n.hand}종이에요. 💊는 처방에 연결된 약이에요. 이름을 누르면 고칠 수 있어요.`;
+  if(rx0.length)G.splice(2,0,['cnt','⚠ 처방에 연결됐는데 알로 안 세는 약 (안 빠져요)',rx0.map(o=>({...o,why:'약 정보에서 세는 방법을 낱알로'}))]);
+  for(const [k,t,l] of G){if(!l.length)continue;const d=mk('details');d.open=k==='bad'||k==='none'||k==='cnt';d.append(mk('summary','',`${t} ${l.length}종`));
+    l.forEach(o=>{const b=toolB('','',()=>{$('nmBox').hidden=true;openP(o.id,null)});b.style.cssText='display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;margin:6px 0 0;min-height:44px;font-size:15px';b.append(mk('span','',line(o)),mk('small','',o.why));d.append(b)});PN.append(d)}
+  toolEnd(PN,toolB('📋 결과 복사','pri',async()=>{const txt=[`정수 점검 ${ymd(today())} · ${R.length}종`,...G.filter(g=>g[2].length).flatMap(([,t,l])=>['',`${t} ${l.length}종`,...l.map(o=>`- ${line(o)}: ${o.why}`)])].join('\n');try{await navigator.clipboard.writeText(txt);toast('결과를 복사했어요. 대화창에 붙여 넣으면 돼요')}catch{toast('복사가 막혔어요. 화면을 찍어 주세요')}}))}
+$('pchBtn').onclick=perChkView;
 /* 같은 약이 두 번 등록된 짝 찾기: 표준코드 품목이 같거나 이름·함량이 같음 */
 async function dupPairs(){const ids=Object.keys(P).filter(k=>!P[k].kit),out=[];let no=[];try{no=JSON.parse(lsg('exp-nodup')||'[]')}catch(e){}
   const bs={};ids.forEach(k=>{bs[k]=codeKeys(P[k]).filter(c=>/^\d{14}$/.test(c)&&kdBase(c))});
